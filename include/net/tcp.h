@@ -2107,7 +2107,7 @@ struct tcp_plb_state {
 		enabled:1,	/* Check if PLB is enabled */
 		unused:2;
 	u32	pause_until; /* jiffies32 when PLB can resume repathing */
-};
+} __attribute__ ((__packed__));
 
 void tcp_plb_update_state(const struct sock *sk, struct tcp_plb_state *plb,
 			  const int cong_ratio);
