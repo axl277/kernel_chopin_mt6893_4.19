@@ -633,9 +633,11 @@ static int shmem_add_to_page_cache(struct page *page,
 	page->mapping = mapping;
 	page->index = index;
 
-	error = mem_cgroup_charge(page, charge_mm, gfp, PageSwapCache(page));
-	if (error)
-		goto error;
+	if (!PageSwapCache(page)) {
+		error = mem_cgroup_charge(page, charge_mm, gfp, false);
+		if (error)
+			goto error;
+	}
 	cgroup_throttle_swaprate(page, gfp);
 
 	if (!expected) {
@@ -1276,15 +1278,6 @@ int shmem_unuse(swp_entry_t swap, struct page *page)
 	if (unlikely(!PageSwapCache(page) || page_private(page) != swap.val))
 		goto out;
 
-	/*
-	 * Charge page using GFP_KERNEL while we can wait, before taking
-	 * the shmem_swaplist_mutex which might hold up shmem_writepage().
-	 * Charged back to the user (not to caller) when swap account is used.
-	 */
-	error = mem_cgroup_charge(page, current->mm, GFP_KERNEL, true);
-	if (error)
-		goto out;
-	cgroup_throttle_swaprate(page, GFP_KERNEL);
 	/* No radix_tree_preload: swap entry keeps a place for page in tree */
 	error = -EAGAIN;
 
