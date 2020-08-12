@@ -5856,10 +5856,14 @@ static int memory_stat_show(struct seq_file *m, void *v)
 	seq_printf(m, "pglazyfree %lu\n", memcg_events(memcg, PGLAZYFREE));
 	seq_printf(m, "pglazyfreed %lu\n", memcg_events(memcg, PGLAZYFREED));
 
-	seq_printf(m, "workingset_refault %lu\n",
-		   memcg_page_state(memcg, WORKINGSET_REFAULT));
-	seq_printf(m, "workingset_activate %lu\n",
-		   memcg_page_state(memcg, WORKINGSET_ACTIVATE));
+	seq_printf(m, "workingset_refault_anon %lu\n",
+		   memcg_page_state(memcg, WORKINGSET_REFAULT_ANON));
+	seq_printf(m, "workingset_refault_file %lu\n",
+		   memcg_page_state(memcg, WORKINGSET_REFAULT_FILE));
+	seq_printf(m, "workingset_activate_anon %lu\n",
+		   memcg_page_state(memcg, WORKINGSET_ACTIVATE_ANON));
+	seq_printf(m, "workingset_activate_file %lu\n",
+		   memcg_page_state(memcg, WORKINGSET_ACTIVATE_FILE));
 	seq_printf(m, "workingset_nodereclaim %lu\n",
 		   memcg_page_state(memcg, WORKINGSET_NODERECLAIM));
 
