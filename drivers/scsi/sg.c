@@ -1828,7 +1828,7 @@ sg_start_req(Sg_request *srp, unsigned char *cmd)
 		struct iovec *iov = NULL;
 		struct iov_iter i;
 
-		res = import_iovec(rw, hp->dxferp, iov_count, 0, &iov, &i);
+		res = __import_iovec(rw, hp->dxferp, iov_count, 0, &iov, &i, false);
 		if (res < 0)
 			return res;
 

@@ -341,9 +341,8 @@ static int sg_io(struct request_queue *q, struct gendisk *bd_disk,
 		struct iov_iter i;
 		struct iovec *iov = NULL;
 
-		ret = import_iovec(rq_data_dir(rq),
-				   hdr->dxferp, hdr->iovec_count,
-				   0, &iov, &i);
+		ret = __import_iovec(rq_data_dir(rq), hdr->dxferp,
+				     hdr->iovec_count, 0, &iov, &i, false);
 		if (ret < 0)
 			goto out_free_cdb;
 
