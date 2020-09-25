@@ -389,7 +389,7 @@
 	ENTRY_SAME(splice)
 	ENTRY_OURS(sync_file_range)
 	ENTRY_SAME(tee)
-	ENTRY_COMP(vmsplice)
+	ENTRY_SAME(vmsplice)
 	ENTRY_COMP(move_pages)		/* 295 */
 	ENTRY_SAME(getcpu)
 	ENTRY_COMP(epoll_pwait)
