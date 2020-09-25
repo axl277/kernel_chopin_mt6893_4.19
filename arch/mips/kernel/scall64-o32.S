@@ -561,8 +561,8 @@ EXPORT(sys32_call_table)
 	PTR	sys_syncfs
 	PTR	compat_sys_sendmmsg
 	PTR	sys_setns
-	PTR	compat_sys_process_vm_readv	/* 4345 */
-	PTR	compat_sys_process_vm_writev
+	PTR	sys_process_vm_readv	/* 4345 */
+	PTR	sys_process_vm_writev
 	PTR	sys_kcmp
 	PTR	sys_finit_module
 	PTR	sys_sched_setattr
