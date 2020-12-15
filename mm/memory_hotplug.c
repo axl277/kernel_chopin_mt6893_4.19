@@ -1612,6 +1612,8 @@ static int __ref __offline_pages(unsigned long start_pfn,
 		return ret;
 	}
 
+	drain_all_pages(zone);
+
 	arg.start_pfn = start_pfn;
 	arg.nr_pages = nr_pages;
 	node_states_check_changes_offline(nr_pages, zone, &arg);

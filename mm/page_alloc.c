@@ -8391,6 +8391,8 @@ int alloc_contig_range(unsigned long start, unsigned long end,
 	if (ret)
 		return ret;
 
+	drain_all_pages(cc.zone);
+
 #ifdef CONFIG_CMA
 	cc.zone->cma_alloc = 1;
 #endif
