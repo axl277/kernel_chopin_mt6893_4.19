@@ -2017,12 +2017,11 @@ static unsigned move_active_pages_to_lru(struct lruvec *lruvec,
 		page = lru_to_page(list);
 		lruvec = mem_cgroup_page_lruvec(page, pgdat);
 
+		list_del(&page->lru);
 		VM_BUG_ON_PAGE(PageLRU(page), page);
 		SetPageLRU(page);
-
+		add_page_to_lru_list(page, lruvec, lru);
 		nr_pages = hpage_nr_pages(page);
-		update_lru_size(lruvec, lru, page_zonenum(page), nr_pages);
-		list_move(&page->lru, &lruvec->lists[lru]);
 
 		if (put_page_testzero(page)) {
 			__ClearPageLRU(page);
