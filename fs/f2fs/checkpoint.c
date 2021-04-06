@@ -737,6 +737,7 @@ int f2fs_recover_orphan_inodes(struct f2fs_sb_info *sbi)
 
 		for (j = 0; j < entry_count; j++) {
 			nid_t ino = le32_to_cpu(orphan_blk->ino[j]);
+
 			err = recover_orphan_inode(sbi, ino);
 			if (err) {
 				f2fs_put_page(page, 1);
