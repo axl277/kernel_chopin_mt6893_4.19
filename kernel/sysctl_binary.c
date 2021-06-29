@@ -165,7 +165,7 @@ static const struct bin_table bin_vm_table[] = {
 	{ CTL_INT,	VM_LEGACY_VA_LAYOUT,		"legacy_va_layout" },
 	/* VM_SWAP_TOKEN_TIMEOUT unused */
 	{ CTL_INT,	VM_DROP_PAGECACHE,		"drop_caches" },
-	{ CTL_INT,	VM_PERCPU_PAGELIST_FRACTION,	"percpu_pagelist_fraction" },
+	/* VM_PERCPU_PAGELIST_FRACTION "percpu_pagelist_fraction" no longer used */
 	{ CTL_INT,	VM_ZONE_RECLAIM_MODE,		"zone_reclaim_mode" },
 	{ CTL_INT,	VM_MIN_UNMAPPED,		"min_unmapped_ratio" },
 	{ CTL_INT,	VM_PANIC_ON_OOM,		"panic_on_oom" },
