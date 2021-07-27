@@ -21,6 +21,7 @@
 #define __LINUX_BVEC_ITER_H
 
 #include <linux/kernel.h>
+#include <linux/highmem.h>
 #include <linux/bug.h>
 #include <linux/errno.h>
 
@@ -139,6 +140,18 @@ static inline void bvec_iter_skip_zero_bvec(struct bvec_iter *iter)
 	.bi_size	= UINT_MAX,					\
 	.bi_idx		= 0,						\
 	.bi_bvec_done	= 0,						\
+}
+
+/**
+ * bvec_kmap_local - map a bvec into the kernel virtual address space
+ * @bvec: bvec to map
+ *
+ * Must be called on single-page bvecs only.  Call kunmap_local on the returned
+ * address to unmap.
+ */
+static inline void *bvec_kmap_local(struct bio_vec *bvec)
+{
+	return kmap_local_page(bvec->bv_page) + bvec->bv_offset;
 }
 
 #endif /* __LINUX_BVEC_ITER_H */
