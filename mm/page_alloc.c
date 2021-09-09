@@ -3126,8 +3126,10 @@ void free_unref_page_list(struct list_head *list)
 	/* Prepare pages for freeing */
 	list_for_each_entry_safe(page, next, list, lru) {
 		pfn = page_to_pfn(page);
-		if (!free_unref_page_prepare(page, pfn))
+		if (!free_unref_page_prepare(page, pfn)) {
 			list_del(&page->lru);
+			continue;
+		}
 		set_page_private(page, pfn);
 	}
 
