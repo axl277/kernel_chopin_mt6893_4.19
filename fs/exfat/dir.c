@@ -547,80 +547,65 @@ static void exfat_free_benign_secondary_clusters(struct inode *inode,
 }
 
 /*
- * exfat_init_ext_entry - initialize extension entries of a dentry set
- * @inode:       parent directory inode
- * @p_dir:       directory the dentry set is in
- * @entry:       index of the first entry of the dentry set
+ * exfat_init_ext_entry - initialize extension entries in a directory entry set
+ * @es:          target entry set
  * @num_entries: number of entries excluding benign secondary entries
  * @p_uniname:   filename to store
  * @old_es:      optional source entry set with benign secondary entries, or NULL
  * @num_extra:   number of benign secondary entries to copy from @old_es
  *
- * Set up the file, stream extension, and filename entries, optionally
- * preserving @num_extra benign secondary entries from @old_es.  @old_es
- * may refer to the same dentry set that is being initialized.
+ * Set up the file, stream extension, and filename entries in @es, optionally
+ * preserving @num_extra benign secondary entries from @old_es.  @es and @old_es
+ * may refer to the same entry set; excess entries are marked as deleted.
  */
-int exfat_init_ext_entry(struct inode *inode, struct exfat_chain *p_dir,
-		int entry, int num_entries, struct exfat_uni_name *p_uniname,
+void exfat_init_ext_entry(struct exfat_entry_set_cache *es, int num_entries,
+		struct exfat_uni_name *p_uniname,
 		struct exfat_entry_set_cache *old_es, int num_extra)
 {
-	struct super_block *sb = inode->i_sb;
-	int i, src_start = 0;
+	int i, src_start = 0, old_num;
 	unsigned short *uniname = p_uniname->name;
 	struct exfat_dentry *ep;
-	struct buffer_head *bh;
-	int sync = IS_DIRSYNC(inode);
 
 	if (WARN_ON(num_extra < 0 || (num_extra && (!old_es ||
 		    old_es->num_entries < ES_IDX_FIRST_FILENAME + num_extra))))
 		num_extra = 0;
 
+	/*
+	 * Save old entry count and source position before modifying
+	 * es->num_entries, since old_es and es may point to the same
+	 * entry set.
+	 */
+	old_num = es->num_entries;
 	if (old_es && num_extra > 0)
 		src_start = old_es->num_entries - num_extra;
 
-	ep = exfat_get_dentry(sb, p_dir, entry, &bh);
-	if (!ep)
-		return -EIO;
-
+	es->num_entries = num_entries + num_extra;
+	ep = exfat_get_dentry_cached(es, ES_IDX_FILE);
 	ep->dentry.file.num_ext = (unsigned char)(num_entries - 1 + num_extra);
-	exfat_update_bh(bh, sync);
-	brelse(bh);
 
-	ep = exfat_get_dentry(sb, p_dir, entry + 1, &bh);
-	if (!ep)
-		return -EIO;
-
+	ep = exfat_get_dentry_cached(es, ES_IDX_STREAM);
 	ep->dentry.stream.name_len = p_uniname->name_len;
 	ep->dentry.stream.name_hash = cpu_to_le16(p_uniname->name_hash);
-	exfat_update_bh(bh, sync);
-	brelse(bh);
 
 	if (old_es && num_extra > 0) {
-		for (i = 0; i < num_extra; i++) {
-			ep = exfat_get_dentry(sb, p_dir,
-					      entry + num_entries + i, &bh);
-			if (!ep)
-				return -EIO;
-
-			*ep = *exfat_get_dentry_cached(old_es, src_start + i);
-			exfat_update_bh(bh, sync);
-			brelse(bh);
-		}
+		for (i = 0; i < num_extra; i++)
+			*exfat_get_dentry_cached(es, num_entries + i) =
+				*exfat_get_dentry_cached(old_es, src_start + i);
 	}
 
-	for (i = EXFAT_FIRST_CLUSTER; i < num_entries; i++) {
-		ep = exfat_get_dentry(sb, p_dir, entry + i, &bh);
-		if (!ep)
-			return -EIO;
-
+	for (i = ES_IDX_FIRST_FILENAME; i < num_entries; i++) {
+		ep = exfat_get_dentry_cached(es, i);
 		exfat_init_name_entry(ep, uniname);
-		exfat_update_bh(bh, sync);
-		brelse(bh);
 		uniname += EXFAT_FILE_NAME_LEN;
 	}
 
-	exfat_update_dir_chksum(inode, p_dir, entry);
-	return 0;
+	/* Mark excess old entries as deleted (in-place shrink) */
+	for (i = num_entries + num_extra; i < old_num; i++) {
+		ep = exfat_get_dentry_cached(es, i);
+		exfat_set_entry_type(ep, TYPE_DELETED);
+	}
+
+	exfat_update_dir_chksum_with_entry_set(es);
 }
 
 void exfat_remove_entries(struct inode *inode, struct exfat_entry_set_cache *es,
