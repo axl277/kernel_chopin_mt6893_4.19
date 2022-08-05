@@ -900,12 +900,11 @@ unlock:
 /* remove an entry, BUT don't truncate */
 static int exfat_unlink(struct inode *dir, struct dentry *dentry)
 {
-	struct exfat_dentry *ep;
 	struct super_block *sb = dir->i_sb;
 	struct inode *inode = dentry->d_inode;
 	struct exfat_inode_info *ei = EXFAT_I(inode);
-	struct buffer_head *bh;
-	int num_entries, err = 0;
+	struct exfat_entry_set_cache es;
+	int err = 0;
 
 	mutex_lock(&EXFAT_SB(sb)->s_lock);
 	if (ei->dir.dir == DIR_DELETED) {
@@ -914,27 +913,20 @@ static int exfat_unlink(struct inode *dir, struct dentry *dentry)
 		goto unlock;
 	}
 
-	ep = exfat_get_dentry(sb, &ei->dir, ei->entry, &bh);
-	if (!ep) {
+	err = exfat_get_dentry_set_by_ei(&es, sb, ei);
+	if (err) {
 		err = -EIO;
 		goto unlock;
 	}
-	num_entries = exfat_count_ext_entries(sb, &ei->dir, ei->entry, ep);
-	if (num_entries < 0) {
-		err = -EIO;
-		brelse(bh);
-		goto unlock;
-	}
-	num_entries++;
-	brelse(bh);
 
 	exfat_set_volume_dirty(sb);
+
 	/* update the directory entry */
-	if (exfat_remove_entries(dir, &ei->dir, ei->entry, 0, num_entries,
-			true)) {
-		err = -EIO;
+	exfat_remove_entries(inode, &es, ES_IDX_FILE, true);
+
+	err = exfat_put_dentry_set(&es, IS_DIRSYNC(inode));
+	if (err)
 		goto unlock;
-	}
 
 	/* This doesn't modify ei */
 	ei->dir.dir = DIR_DELETED;
@@ -1135,13 +1127,12 @@ static int exfat_check_dir_empty(struct super_block *sb,
 static int exfat_rmdir(struct inode *dir, struct dentry *dentry)
 {
 	struct inode *inode = dentry->d_inode;
-	struct exfat_dentry *ep;
 	struct exfat_chain clu_to_free;
 	struct super_block *sb = inode->i_sb;
 	struct exfat_sb_info *sbi = EXFAT_SB(sb);
 	struct exfat_inode_info *ei = EXFAT_I(inode);
-	struct buffer_head *bh;
-	int num_entries, err;
+	struct exfat_entry_set_cache es;
+	int err;
 
 	mutex_lock(&EXFAT_SB(inode->i_sb)->s_lock);
 
@@ -1162,28 +1153,20 @@ static int exfat_rmdir(struct inode *dir, struct dentry *dentry)
 		goto unlock;
 	}
 
-	ep = exfat_get_dentry(sb, &ei->dir, ei->entry, &bh);
-	if (!ep) {
+	err = exfat_get_dentry_set_by_ei(&es, sb, ei);
+	if (err) {
 		err = -EIO;
 		goto unlock;
 	}
-
-	num_entries = exfat_count_ext_entries(sb, &ei->dir, ei->entry, ep);
-	if (num_entries < 0) {
-		err = -EIO;
-		brelse(bh);
-		goto unlock;
-	}
-	num_entries++;
-	brelse(bh);
 
 	exfat_set_volume_dirty(sb);
-	err = exfat_remove_entries(dir, &ei->dir, ei->entry, 0, num_entries,
-			true);
-	if (err) {
-		exfat_err(sb, "failed to exfat_remove_entries : err(%d)", err);
+
+	exfat_remove_entries(inode, &es, ES_IDX_FILE, true);
+
+	err = exfat_put_dentry_set(&es, IS_DIRSYNC(dir));
+	if (err)
 		goto unlock;
-	}
+
 	ei->dir.dir = DIR_DELETED;
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 16, 0)
@@ -1262,8 +1245,8 @@ static int exfat_rename_file(struct inode *parent_inode,
 	int ret, num_old_entries, num_new_entries;
 	struct exfat_dentry *epold, *epnew;
 	struct super_block *sb = parent_inode->i_sb;
-	struct exfat_entry_set_cache old_es;
-	struct buffer_head *new_bh, *old_bh;
+	struct exfat_entry_set_cache old_es, new_es;
+	struct buffer_head *new_bh;
 	int sync = IS_DIRSYNC(parent_inode);
 	unsigned int num_extra_entries, num_total_entries;
 
@@ -1313,8 +1296,12 @@ static int exfat_rename_file(struct inode *parent_inode,
 		epnew = exfat_get_dentry(sb, &dir, newentry + 1, &new_bh);
 		if (!epnew) {
 			/* Best-effort delete to avoid duplicate entries */
-			exfat_remove_entries(parent_inode, &dir, newentry, 0,
-				num_total_entries, false);
+			if (!exfat_get_dentry_set(&new_es, sb, &dir, newentry,
+						  ES_ALL_ENTRIES)) {
+				exfat_remove_entries(parent_inode, &new_es,
+						    ES_IDX_FILE, false);
+				exfat_put_dentry_set(&new_es, false);
+			}
 			ret = -EIO;
 			goto put_old_es;
 		}
@@ -1328,28 +1315,24 @@ static int exfat_rename_file(struct inode *parent_inode,
 			num_extra_entries);
 		if (ret) {
 			/* Best-effort delete to avoid duplicate entries */
-			exfat_remove_entries(parent_inode, &dir, newentry, 0,
-				num_total_entries, false);
+			if (!exfat_get_dentry_set(&new_es, sb, &dir, newentry,
+						  ES_ALL_ENTRIES)) {
+				exfat_remove_entries(parent_inode, &new_es,
+						    ES_IDX_FILE, false);
+				exfat_put_dentry_set(&new_es, false);
+			}
 			goto put_old_es;
 		}
 
-		exfat_remove_entries(parent_inode, &ei->dir, ei->entry, 0,
-			num_old_entries, false);
+		exfat_remove_entries(parent_inode, &old_es, ES_IDX_FILE, false);
 		ei->dir = dir;
 		ei->entry = newentry;
 	} else {
-		epold = exfat_get_dentry(sb, &ei->dir, ei->entry, &old_bh);
-		if (!epold) {
-			ret = -EIO;
-			goto put_old_es;
-		}
-
+		epold = exfat_get_dentry_cached(&old_es, ES_IDX_FILE);
 		if (exfat_get_entry_type(epold) == TYPE_FILE) {
 			epold->dentry.file.attr |= cpu_to_le16(EXFAT_ATTR_ARCHIVE);
 			ei->attr |= EXFAT_ATTR_ARCHIVE;
 		}
-		exfat_update_bh(old_bh, sync);
-		brelse(old_bh);
 
 		ret = exfat_init_ext_entry(parent_inode, &ei->dir, ei->entry,
 			num_new_entries, p_uniname, &old_es,
@@ -1358,10 +1341,10 @@ static int exfat_rename_file(struct inode *parent_inode,
 			goto put_old_es;
 
 		/* Mark excess old entries as deleted (in-place shrink) */
-		exfat_remove_entries(parent_inode, &ei->dir, ei->entry,
-			num_total_entries, num_old_entries, false);
+		exfat_remove_entries(parent_inode, &old_es, num_total_entries,
+				     false);
 	}
-	ret = 0;
+	return exfat_put_dentry_set(&old_es, sync);
 
 put_old_es:
 	exfat_put_dentry_set(&old_es, false);
@@ -1371,10 +1354,10 @@ put_old_es:
 static int exfat_move_file(struct inode *parent_inode,
 		struct exfat_uni_name *p_uniname, struct exfat_inode_info *ei)
 {
-	int ret, newentry, num_new_entries, num_old_entries;
+	int ret, newentry, num_new_entries;
 	struct exfat_dentry *epmov, *epnew;
 	struct super_block *sb = parent_inode->i_sb;
-	struct exfat_entry_set_cache mov_es;
+	struct exfat_entry_set_cache mov_es, new_es;
 	struct buffer_head *new_bh;
 	struct exfat_chain newdir;
 	unsigned int num_extra_entries, num_total_entries;
@@ -1386,8 +1369,6 @@ static int exfat_move_file(struct inode *parent_inode,
 	ret = exfat_get_dentry_set_by_ei(&mov_es, sb, ei);
 	if (ret)
 		return -EIO;
-
-	num_old_entries = mov_es.num_entries;
 
 	ret = exfat_count_extra_entries(&mov_es);
 	if (ret < 0)
@@ -1421,8 +1402,12 @@ static int exfat_move_file(struct inode *parent_inode,
 	epnew = exfat_get_dentry(sb, &newdir, newentry + 1, &new_bh);
 	if (!epnew) {
 		/* Best-effort delete to avoid duplicate entries */
-		exfat_remove_entries(parent_inode, &newdir, newentry, 0,
-			num_total_entries, false);
+		if (!exfat_get_dentry_set(&new_es, sb, &newdir, newentry,
+					  ES_ALL_ENTRIES)) {
+			exfat_remove_entries(parent_inode, &new_es,
+					    ES_IDX_FILE, false);
+			exfat_put_dentry_set(&new_es, false);
+		}
 		ret = -EIO;
 		goto put_mov_es;
 	}
@@ -1435,17 +1420,20 @@ static int exfat_move_file(struct inode *parent_inode,
 		num_new_entries, p_uniname, &mov_es, num_extra_entries);
 	if (ret) {
 		/* Best-effort delete to avoid duplicate entries */
-		exfat_remove_entries(parent_inode, &newdir, newentry, 0,
-			num_total_entries, false);
+		if (!exfat_get_dentry_set(&new_es, sb, &newdir, newentry,
+					  ES_ALL_ENTRIES)) {
+			exfat_remove_entries(parent_inode, &new_es,
+					    ES_IDX_FILE, false);
+			exfat_put_dentry_set(&new_es, false);
+		}
 		goto put_mov_es;
 	}
 
-	exfat_remove_entries(parent_inode, &ei->dir, ei->entry, 0,
-		num_old_entries, false);
+	exfat_remove_entries(parent_inode, &mov_es, ES_IDX_FILE, false);
 
 	ei->dir = newdir;
 	ei->entry = newentry;
-	ret = 0;
+	return exfat_put_dentry_set(&mov_es, IS_DIRSYNC(parent_inode));
 
 put_mov_es:
 	exfat_put_dentry_set(&mov_es, false);
@@ -1463,7 +1451,6 @@ static int __exfat_rename(struct inode *old_parent_inode,
 	struct exfat_sb_info *sbi = EXFAT_SB(sb);
 	const unsigned char *new_path = new_dentry->d_name.name;
 	struct inode *new_inode = new_dentry->d_inode;
-	int num_entries;
 	struct exfat_inode_info *new_ei = NULL;
 
 	/* check the validity of pointer parameters */
@@ -1514,29 +1501,20 @@ static int __exfat_rename(struct inode *old_parent_inode,
 		ret = exfat_move_file(new_parent_inode, &uni_name, ei);
 
 	if (!ret && new_inode) {
-		struct exfat_dentry *ep;
-		struct buffer_head *new_bh = NULL;
+		struct exfat_entry_set_cache es;
 
 		/* delete entries of new_dir */
-		ep = exfat_get_dentry(sb, &new_ei->dir, new_ei->entry, &new_bh);
-		if (!ep) {
+		ret = exfat_get_dentry_set_by_ei(&es, sb, new_ei);
+		if (ret) {
 			ret = -EIO;
 			goto del_out;
 		}
 
-		num_entries = exfat_count_ext_entries(sb, &new_ei->dir,
-			new_ei->entry, ep);
-		if (num_entries < 0) {
-			ret = -EIO;
-			goto del_out;
-		}
-		brelse(new_bh);
+		exfat_remove_entries(new_inode, &es, ES_IDX_FILE, true);
 
-		if (exfat_remove_entries(new_inode, &new_ei->dir, new_ei->entry,
-				0, num_entries + 1, true)) {
-			ret = -EIO;
+		ret = exfat_put_dentry_set(&es, IS_DIRSYNC(new_inode));
+		if (ret)
 			goto del_out;
-		}
 
 		/* Free the clusters if new_inode is a dir(as if exfat_rmdir) */
 		if (S_ISDIR(new_inode->i_mode) &&
