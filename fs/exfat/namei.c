@@ -1560,7 +1560,8 @@ static int exfat_rename(struct inode *old_dir, struct dentry *old_dentry,
 #else
 	old_dir->i_ctime = old_dir->i_mtime = CURRENT_TIME_SEC;
 #endif
-	mark_inode_dirty(old_dir);
+	if (new_dir != old_dir)
+		mark_inode_dirty(old_dir);
 
 	if (new_inode) {
 		exfat_unhash_inode(new_inode);
