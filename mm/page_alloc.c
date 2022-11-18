@@ -3229,6 +3229,8 @@ void free_unref_page_list(struct list_head *list)
 		unsigned long pfn = page_private(page);
 		struct zone *zone = page_zone(page);
 
+		list_del(&page->lru);
+
 		/* Different zone, different pcp lock. */
 		if (zone != locked_zone) {
 			if (pcp)
