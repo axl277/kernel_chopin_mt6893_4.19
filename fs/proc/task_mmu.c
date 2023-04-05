@@ -788,7 +788,6 @@ static const struct mm_walk_ops smaps_shmem_walk_ops = {
 static void smap_gather_stats(struct vm_area_struct *vma,
 			     struct mem_size_stats *mss)
 {
-#ifdef CONFIG_SHMEM
 	/* In case of smaps_rollup, reset the value from previous vma */
 	mss->check_shmem_swap = false;
 	if (vma->vm_file && shmem_mapping(vma->vm_file->f_mapping)) {
@@ -813,7 +812,7 @@ static void smap_gather_stats(struct vm_area_struct *vma,
 			return;
 		}
 	}
-#endif
+
 	/* mmap_sem is held in m_start */
 	walk_page_vma(vma, &smaps_walk_ops, mss);
 }
