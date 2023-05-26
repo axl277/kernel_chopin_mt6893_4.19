@@ -16,6 +16,7 @@
 #include <linux/overflow.h>
 #include <linux/types.h>
 #include <linux/workqueue.h>
+#include <linux/cleanup.h>
 
 
 /*
@@ -480,6 +481,8 @@ static __always_inline void *kmalloc_large(size_t size, gfp_t flags)
 	unsigned int order = get_order(size);
 	return kmalloc_order_trace(size, flags, order);
 }
+
+DEFINE_FREE(kfree, void *, if (_T) kfree(_T))
 
 /**
  * kmalloc - allocate memory
