@@ -390,6 +390,16 @@ static ssize_t f2fs_sbi_show(struct f2fs_attr *a,
 		return snprintf(buf, PAGE_SIZE, "%llu\n",
 			sbi->revoked_atomic_block);
 
+#ifdef CONFIG_F2FS_STAT_FS
+	if (!strcmp(a->attr.name, "cp_foreground_calls"))
+		return sysfs_emit(buf, "%d\n",
+				atomic_read(&sbi->cp_call_count[TOTAL_CALL]) -
+				atomic_read(&sbi->cp_call_count[BACKGROUND]));
+	if (!strcmp(a->attr.name, "cp_background_calls"))
+		return sysfs_emit(buf, "%d\n",
+				atomic_read(&sbi->cp_call_count[BACKGROUND]));
+#endif
+
 	return __sbi_show_value(a, sbi, buf, ptr + a->offset);
 }
 
@@ -932,8 +942,8 @@ F2FS_GENERAL_RO_ATTR(main_blkaddr);
 F2FS_GENERAL_RO_ATTR(pending_discard);
 F2FS_GENERAL_RO_ATTR(gc_mode);
 #ifdef CONFIG_F2FS_STAT_FS
-F2FS_STAT_ATTR(STAT_INFO, f2fs_stat_info, cp_foreground_calls, cp_count);
-F2FS_STAT_ATTR(STAT_INFO, f2fs_stat_info, cp_background_calls, bg_cp_count);
+F2FS_STAT_ATTR(STAT_INFO, f2fs_stat_info, cp_foreground_calls, cp_call_count[FOREGROUND]);
+F2FS_STAT_ATTR(STAT_INFO, f2fs_stat_info, cp_background_calls, cp_call_count[BACKGROUND]);
 F2FS_STAT_ATTR(STAT_INFO, f2fs_stat_info, gc_foreground_calls, gc_call_count[FOREGROUND]);
 F2FS_STAT_ATTR(STAT_INFO, f2fs_stat_info, gc_background_calls, gc_call_count[BACKGROUND]);
 F2FS_GENERAL_RO_ATTR(moved_blocks_background);
