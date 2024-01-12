@@ -651,7 +651,6 @@ static int exfat_read_root(struct inode *inode, struct exfat_chain *root_clu)
 	inode->i_blocks = round_up(i_size_read(inode), sbi->cluster_size) >> 9;
 	ei->i_pos = ((loff_t)sbi->root_dir << 32) | 0xffffffff;
 	ei->i_size_aligned = i_size_read(inode);
-	ei->i_size_ondisk = i_size_read(inode);
 
 	exfat_save_attr(inode, EXFAT_ATTR_SUBDIR);
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0)
