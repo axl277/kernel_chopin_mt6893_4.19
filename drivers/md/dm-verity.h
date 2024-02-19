@@ -11,6 +11,7 @@
 #ifndef DM_VERITY_H
 #define DM_VERITY_H
 
+#include <linux/dm-io.h>
 #include <linux/dm-bufio.h>
 #include <linux/device-mapper.h>
 #include <crypto/hash.h>
@@ -63,6 +64,9 @@ struct dm_verity {
 
 	struct dm_verity_fec *fec;	/* forward error correction */
 	unsigned long *validated_blocks; /* bitset blocks validated */
+
+	struct dm_io_client *io;
+	mempool_t recheck_pool;
 };
 
 struct dm_verity_io {
@@ -77,6 +81,8 @@ struct dm_verity_io {
 	unsigned n_blocks;
 
 	struct work_struct work;
+
+	char *recheck_buffer;
 
 	/*
 	 * Three variably-size fields follow this struct:
