@@ -2732,7 +2732,7 @@ static int new_curseg(struct f2fs_sb_info *sbi, int type, bool new_sec)
 	segno = __get_next_segno(sbi, type);
 	if (get_new_segment(sbi, &segno, new_sec, pinning)) {
 		curseg->segno = NULL_SEGNO;
-		return 0;
+		return -ENOSPC;
 	}
 	if (new_sec && pinning &&
 	    !f2fs_valid_pinned_area(sbi, START_BLOCK(sbi, segno))) {
@@ -3479,6 +3479,9 @@ int f2fs_allocate_data_block(struct f2fs_sb_info *sbi, struct page *page,
 				change_curseg(sbi, type);
 			stat_inc_seg_type(sbi, curseg);
 		}
+
+		if (curseg->segno == NULL_SEGNO)
+			goto out_err;
 	}
 
 skip_new_segment:
