@@ -2947,11 +2947,10 @@ static void drain_pages_zone(unsigned int cpu, struct zone *zone)
 	struct per_cpu_pages *pcp;
 
 	pcp = per_cpu_ptr(zone->per_cpu_pageset, cpu);
-	if (pcp->count) {
-		spin_lock(&pcp->lock);
+	spin_lock(&pcp->lock);
+	if (pcp->count)
 		free_pcppages_bulk(zone, pcp->count, pcp, 0);
-		spin_unlock(&pcp->lock);
-	}
+	spin_unlock(&pcp->lock);
 }
 
 /*
