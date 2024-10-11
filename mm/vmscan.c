@@ -2392,7 +2392,8 @@ unsigned long reclaim_pages(struct list_head *page_list, bool ignore_references)
 	int nid = -1;
 	unsigned long nr_reclaimed = 0;
 	LIST_HEAD(node_page_list);
-	struct reclaim_stat dummy_stat;
+	struct reclaim_stat stat;
+	unsigned long nr_scanned, nr;
 	struct page *page;
 	unsigned int noreclaim_flag;
 	struct scan_control sc = {
@@ -2418,29 +2419,37 @@ unsigned long reclaim_pages(struct list_head *page_list, bool ignore_references)
 			continue;
 		}
 
-		nr_reclaimed += shrink_page_list(&node_page_list,
+		nr_scanned = sc.nr_scanned;
+		nr = shrink_page_list(&node_page_list,
 						NODE_DATA(nid),
 						&sc, ignore_references ? TTU_IGNORE_ACCESS : 0,
-						&dummy_stat, ignore_references);
+						&stat, ignore_references);
+		nr_reclaimed += nr;
 		while (!list_empty(&node_page_list)) {
 			page = lru_to_page(&node_page_list);
 			list_del(&page->lru);
 			putback_lru_page(page);
 		}
+		trace_mm_vmscan_reclaim_pages(nid, sc.nr_scanned - nr_scanned,
+					      nr, &stat);
 
 		nid = -1;
 	}
 
 	if (!list_empty(&node_page_list)) {
-		nr_reclaimed += shrink_page_list(&node_page_list,
+		nr_scanned = sc.nr_scanned;
+		nr = shrink_page_list(&node_page_list,
 						NODE_DATA(nid),
 						&sc, ignore_references ? TTU_IGNORE_ACCESS : 0,
-						&dummy_stat, ignore_references);
+						&stat, ignore_references);
+		nr_reclaimed += nr;
 		while (!list_empty(&node_page_list)) {
 			page = lru_to_page(&node_page_list);
 			list_del(&page->lru);
 			putback_lru_page(page);
 		}
+		trace_mm_vmscan_reclaim_pages(nid, sc.nr_scanned - nr_scanned,
+					      nr, &stat);
 	}
 
 	memalloc_noreclaim_restore(noreclaim_flag);
