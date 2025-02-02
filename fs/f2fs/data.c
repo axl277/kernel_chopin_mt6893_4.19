@@ -1095,8 +1095,6 @@ static struct bio *f2fs_grab_read_bio(struct inode *inode, block_t blkaddr,
 			       &f2fs_bioset);
 	bio_set_dev(bio, bdev);
 	bio_set_op_attrs(bio, REQ_OP_READ, op_flag);
-	if (!bio)
-		return ERR_PTR(-ENOMEM);
 	bio->bi_iter.bi_sector = sector;
 
 	f2fs_set_bio_crypt_ctx(bio, inode, first_idx, NULL, GFP_NOFS);
