@@ -1081,7 +1081,7 @@ static int zswap_frontswap_store(unsigned type, pgoff_t offset,
 	hlen = zpool_evictable(entry->pool->zpool) ? sizeof(zhdr) : 0;
 	ret = zpool_malloc(entry->pool->zpool, hlen + dlen,
 			   __GFP_NORETRY | __GFP_NOWARN | __GFP_KSWAPD_RECLAIM,
-			   &handle);
+			   &handle, page_to_nid(page));
 	if (ret == -ENOSPC) {
 		zswap_reject_compress_poor++;
 		goto put_dstmem;
