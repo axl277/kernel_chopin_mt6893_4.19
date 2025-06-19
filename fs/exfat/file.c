@@ -707,16 +707,6 @@ out:
 	return err;
 }
 
-static inline bool exfat_iocb_is_dsync(const struct kiocb *iocb)
-{
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0)
-	return iocb_is_dsync(iocb);
-#else
-	return (iocb->ki_flags & IOCB_DSYNC) ||
-		IS_SYNC(iocb->ki_filp->f_mapping->host);
-#endif
-}
-
 static ssize_t exfat_file_write_iter(struct kiocb *iocb, struct iov_iter *iter)
 {
 	ssize_t ret;
@@ -764,9 +754,8 @@ static ssize_t exfat_file_write_iter(struct kiocb *iocb, struct iov_iter *iter)
 	if (pos > valid_size)
 		pos = valid_size;
 
-	if (exfat_iocb_is_dsync(iocb) && iocb->ki_pos > pos) {
-		ssize_t err = vfs_fsync_range(file, pos, iocb->ki_pos - 1,
-				iocb->ki_flags & IOCB_SYNC);
+	if (iocb->ki_pos > pos) {
+		ssize_t err = generic_write_sync(iocb, iocb->ki_pos - pos);
 		if (err < 0)
 			return err;
 	}
