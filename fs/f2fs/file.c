@@ -1006,6 +1006,17 @@ int f2fs_setattr(struct dentry *dentry, struct iattr *attr)
 			!IS_ALIGNED(attr->ia_size,
 			F2FS_BLK_TO_BYTES(F2FS_I(inode)->i_cluster_size)))
 			return -EINVAL;
+		/*
+		 * To prevent scattered pin block generation, we don't allow
+		 * smaller/equal size unaligned truncation for pinned file.
+		 * We only support overwrite IO to pinned file, so don't
+		 * care about larger size truncation.
+		 */
+		if (f2fs_is_pinned_file(inode) &&
+			attr->ia_size <= i_size_read(inode) &&
+			!IS_ALIGNED(attr->ia_size,
+			F2FS_BLK_TO_BYTES(CAP_BLKS_PER_SEC(F2FS_I_SB(inode)))))
+			return -EINVAL;
 	}
 
 	err = setattr_prepare(dentry, attr);
