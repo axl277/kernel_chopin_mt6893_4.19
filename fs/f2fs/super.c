@@ -1074,6 +1074,8 @@ static int parse_options(struct super_block *sb, char *options, bool is_remount)
 			set_opt(sbi, DISABLE_CHECKPOINT);
 			break;
 		case Opt_checkpoint_enable:
+			F2FS_OPTION(sbi).unusable_cap_perc = 0;
+			F2FS_OPTION(sbi).unusable_cap = 0;
 			clear_opt(sbi, DISABLE_CHECKPOINT);
 			break;
 		case Opt_checkpoint_merge:
