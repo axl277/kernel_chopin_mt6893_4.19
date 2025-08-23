@@ -824,7 +824,8 @@ int f2fs_inline_data_fiemap(struct inode *inode,
 		err = f2fs_write_single_node_page(ipage, true, false, FS_NODE_IO);
 		if (err)
 			return err;
-		ipage = f2fs_get_node_page(F2FS_I_SB(inode), inode->i_ino);
+		ipage = f2fs_get_node_page(F2FS_I_SB(inode), inode->i_ino,
+						NODE_TYPE_REGULAR);
 		if (IS_ERR(ipage))
 			return PTR_ERR(ipage);
 		f2fs_wait_on_page_writeback(ipage, NODE, true, true);
