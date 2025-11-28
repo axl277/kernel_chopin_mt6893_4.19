@@ -596,9 +596,11 @@ static inline bool has_curseg_enough_space(struct f2fs_sb_info *sbi,
 	/* check current data/node sections in the worst case. */
 	for (i = CURSEG_HOT_DATA; i < NR_PERSISTENT_LOG; i++) {
 		segno = CURSEG_I(sbi, i)->segno;
-		if (f2fs_lfs_mode(sbi) && __is_large_section(sbi)) {
-			left_blocks = CAP_BLKS_PER_SEC(sbi) -
-				((segno - GET_START_SEG_FROM_SEC(sbi, segno)) << sbi->log_blocks_per_seg) -
+		if (f2fs_lfs_mode(sbi)) {
+			unsigned int used_blocks = __is_large_section(sbi) ?
+				((segno - GET_START_SEG_FROM_SEC(sbi, segno)) << sbi->log_blocks_per_seg) : 0;
+
+			left_blocks = CAP_BLKS_PER_SEC(sbi) - used_blocks -
 				CURSEG_I(sbi, i)->next_blkoff;
 		} else {
 			left_blocks = CAP_BLKS_PER_SEC(sbi) -
@@ -612,10 +614,12 @@ static inline bool has_curseg_enough_space(struct f2fs_sb_info *sbi,
 
 	/* check current data section for dentry blocks. */
 	segno = CURSEG_I(sbi, CURSEG_HOT_DATA)->segno;
-	if (f2fs_lfs_mode(sbi) && __is_large_section(sbi)) {
-		left_blocks = CAP_BLKS_PER_SEC(sbi) -
-				((segno - GET_START_SEG_FROM_SEC(sbi, segno)) << sbi->log_blocks_per_seg) -
-				CURSEG_I(sbi, CURSEG_HOT_DATA)->next_blkoff;
+	if (f2fs_lfs_mode(sbi)) {
+		unsigned int used_blocks = __is_large_section(sbi) ?
+			((segno - GET_START_SEG_FROM_SEC(sbi, segno)) << sbi->log_blocks_per_seg) : 0;
+
+		left_blocks = CAP_BLKS_PER_SEC(sbi) - used_blocks -
+			CURSEG_I(sbi, CURSEG_HOT_DATA)->next_blkoff;
 	} else {
 		left_blocks = CAP_BLKS_PER_SEC(sbi) -
 				get_ckpt_valid_blocks(sbi, segno, true);
