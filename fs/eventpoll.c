@@ -1903,8 +1903,8 @@ check_events:
  *          data structure pointer.
  * @call_nests: Current dept of the @ep_call_nested() call stack.
  *
- * Returns: depth of the subtree, or INT_MAX if we found a loop or went too
- *          deep.
+ * Returns: depth of the subtree, or a value bigger than EP_MAX_NESTS if we
+ *          found a loop or went too deep.
  */
 static int ep_loop_check_proc(void *priv, void *cookie, int call_nests)
 {
@@ -1928,7 +1928,7 @@ static int ep_loop_check_proc(void *priv, void *cookie, int call_nests)
 					ep_loop_check_proc, epi->ffd.file,
 					ep_tovisit, current);
 			if (sub < 0)
-				result = INT_MAX;
+				result = EP_MAX_NESTS+1;
 			else
 				result = max(result, sub + 1);
 			if (result > EP_MAX_NESTS)
