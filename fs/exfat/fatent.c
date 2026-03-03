@@ -11,11 +11,11 @@
 #include "exfat_raw.h"
 #include "exfat_fs.h"
 
-static int exfat_mirror_bh(struct super_block *sb, sector_t sec,
-		struct buffer_head *bh)
+static int exfat_mirror_bh(struct super_block *sb, struct buffer_head *bh)
 {
 	struct buffer_head *c_bh;
 	struct exfat_sb_info *sbi = EXFAT_SB(sb);
+	sector_t sec = bh->b_blocknr;
 	sector_t sec2;
 	int err = 0;
 
@@ -25,14 +25,11 @@ static int exfat_mirror_bh(struct super_block *sb, sector_t sec,
 		if (!c_bh)
 			return -ENOMEM;
 		memcpy(c_bh->b_data, bh->b_data, sb->s_blocksize);
-		set_buffer_uptodate(c_bh);
-		mark_buffer_dirty(c_bh);
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
-		if (sb->s_flags & SB_SYNCHRONOUS)
+		err = exfat_update_bh(c_bh, sb->s_flags & SB_SYNCHRONOUS);
 #else
-		if (sb->s_flags & MS_SYNCHRONOUS)
+		err = exfat_update_bh(c_bh, sb->s_flags & MS_SYNCHRONOUS);
 #endif
-			err = sync_dirty_buffer(c_bh);
 		brelse(c_bh);
 	}
 
@@ -93,7 +90,7 @@ int exfat_ent_set(struct super_block *sb, unsigned int loc,
 	err = exfat_update_bh(bh, sb->s_flags & MS_SYNCHRONOUS);
 #endif
 	if (!err)
-		err = exfat_mirror_bh(sb, sec, bh);
+		err = exfat_mirror_bh(sb, bh);
 	brelse(bh);
 	return err;
 }
