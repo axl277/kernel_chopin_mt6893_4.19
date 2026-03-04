@@ -934,6 +934,7 @@ static int f2fs_rename(struct inode *old_dir, struct dentry *old_dentry,
 			return err;
 
 		err = f2fs_create_whiteout(old_dir, &whiteout, &fname);
+		f2fs_free_filename(&fname);
 		if (err)
 			return err;
 	}
