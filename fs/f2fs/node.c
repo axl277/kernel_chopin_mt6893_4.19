@@ -1708,7 +1708,7 @@ redirty_out:
 	return AOP_WRITEPAGE_ACTIVATE;
 }
 
-static int f2fs_write_single_node_page(struct page *node_page, int sync_mode,
+int f2fs_write_single_node_page(struct page *node_page, int sync_mode,
 			bool mark_dirty, enum iostat_type io_type)
 {
 	int err = 0;
