@@ -2874,6 +2874,20 @@ static struct list_head *get_populated_pcp_list(struct zone *zone,
 		int batch = nr_pcp_alloc(pcp, zone, order);
 		int alloced;
 
+		/*
+		 * Don't refill the list for a higher order atomic
+		 * allocation under memory pressure, as this would
+		 * not build up any HIGHATOMIC reserves, which
+		 * might be needed soon.
+		 *
+		 * Instead, direct it towards the reserves by
+		 * returning NULL, which will make the caller fall
+		 * back to rmqueue_buddy. This will try to use the
+		 * reserves first and grow them if needed.
+		 */
+		if (order && (alloc_flags & ALLOC_HARDER))
+			return NULL;
+
 		alloced = rmqueue_bulk(zone, order,
 				batch, list,
 				migratetype, alloc_flags);
@@ -3594,6 +3608,13 @@ struct page *rmqueue(struct zone *preferred_zone,
 	__mod_zone_freepage_state(zone, -(1 << order),
 				  get_pcppage_migratetype(page));
 
+	/*
+	 * If this is a high-order atomic allocation then check
+	 * if the pageblock should be reserved for the future
+	 */
+	if (unlikely(order && (alloc_flags & ALLOC_HARDER)))
+		reserve_highatomic_pageblock(page, zone, order);
+
 	__count_zid_vm_events(PGALLOC, page_zonenum(page), 1 << order);
 	zone_statistics(preferred_zone, zone);
 	local_irq_restore(flags);
@@ -4038,13 +4059,6 @@ try_this_zone:
 				gfp_mask, alloc_flags, ac->migratetype);
 		if (page) {
 			prep_new_page(page, order, gfp_mask, alloc_flags);
-
-			/*
-			 * If this is a high-order atomic allocation then check
-			 * if the pageblock should be reserved for the future
-			 */
-			if (unlikely(order && (alloc_flags & ALLOC_HARDER)))
-				reserve_highatomic_pageblock(page, zone, order);
 
 			return page;
 		} else {
