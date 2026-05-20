@@ -1752,7 +1752,7 @@ int f2fs_write_single_node_page(struct page *node_page, int sync_mode,
 	}
 
 	if (__write_node_page(node_page, false, false, NULL,
-				&wbc, false, FS_GC_NODE_IO, NULL)) {
+				&wbc, false, io_type, NULL)) {
 		err = -EAGAIN;
 		unlock_page(node_page);
 	}
