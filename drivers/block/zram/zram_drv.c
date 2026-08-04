@@ -1741,13 +1741,23 @@ static int comp_params_store(struct zram *zram, u32 prio, s32 level,
 
 	if (dict_path) {
 		loff_t dict_sz;
+		int err;
 
-		if (kernel_read_file_from_path(dict_path,
-					       &zram->params[prio].dict,
-					       &dict_sz, INT_MAX,
-					       READING_POLICY))
-			return -EINVAL;
+		err = kernel_read_file_from_path(dict_path,
+						 &zram->params[prio].dict,
+						 &dict_sz, INT_MAX,
+						 READING_POLICY);
+		if (err) {
+			pr_err("failed to load dictionary %s (err=%d)\n",
+			       dict_path, err);
+			return err;
+		}
 		sz = dict_sz;
+		if (sz == 0) {
+			pr_err("failed to load dictionary %s (empty file)\n",
+			       dict_path);
+			return -EINVAL;
+		}
 	}
 
 	zram->params[prio].dict_sz = sz;
