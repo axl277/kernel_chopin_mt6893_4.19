@@ -1743,7 +1743,7 @@ static int __write_node_page(struct page *page, bool atomic, bool do_fsync,
 	/* get old block addr of this node page */
 	nid = nid_of_node(page);
 
-	if (f2fs_sanity_check_node_footer(sbi, page, nid,
+	if (f2fs_sanity_check_node_footer(sbi, page, page->index,
 					NODE_TYPE_REGULAR, false)) {
 		f2fs_stop_checkpoint(sbi, false, STOP_CP_REASON_CORRUPTED_NID);
 		goto redirty_out;
