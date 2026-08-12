@@ -2691,7 +2691,7 @@ static unsigned int __get_next_segno(struct f2fs_sb_info *sbi, int type)
 	unsigned short seg_type = curseg->seg_type;
 
 	sanity_check_seg_type(sbi, seg_type);
-	if (f2fs_need_rand_seg(sbi))
+	if (f2fs_need_rand_seg(sbi, type))
 		return prandom_u32() % (MAIN_SECS(sbi) * sbi->segs_per_sec);
 
 	/* if segs_per_sec is large than 1, we need to keep original policy. */
@@ -2748,7 +2748,8 @@ static void new_curseg(struct f2fs_sb_info *sbi, int type, bool new_sec)
 	curseg->next_segno = segno;
 	reset_curseg(sbi, type, 1);
 	curseg->alloc_type = LFS;
-	if (F2FS_OPTION(sbi).fs_mode == FS_MODE_FRAGMENT_BLK)
+	if (type != CURSEG_COLD_DATA_PINNED &&
+			F2FS_OPTION(sbi).fs_mode == FS_MODE_FRAGMENT_BLK)
 		curseg->fragment_remained_chunk =
 				prandom_u32() % sbi->max_fragment_chunk + 1;
 }
@@ -2775,7 +2776,7 @@ static int __next_free_blkoff(struct f2fs_sb_info *sbi,
  * SSR manner, next block offset obtained by calling __next_free_blkoff
  */
 static void __refresh_next_blkoff(struct f2fs_sb_info *sbi,
-				struct curseg_info *seg)
+				struct curseg_info *seg, int type)
 {
 	if (seg->alloc_type == SSR) {
 		seg->next_blkoff =
@@ -2783,7 +2784,8 @@ static void __refresh_next_blkoff(struct f2fs_sb_info *sbi,
 						seg->next_blkoff + 1);
 	} else {
 		seg->next_blkoff++;
-		if (F2FS_OPTION(sbi).fs_mode == FS_MODE_FRAGMENT_BLK) {
+		if (type != CURSEG_COLD_DATA_PINNED &&
+			F2FS_OPTION(sbi).fs_mode == FS_MODE_FRAGMENT_BLK) {
 			/* To allocate block chunks in different sizes, use random number */
 			if (--seg->fragment_remained_chunk <= 0) {
 				seg->fragment_remained_chunk =
@@ -3415,7 +3417,7 @@ int f2fs_allocate_data_block(struct f2fs_sb_info *sbi, struct page *page,
 	 */
 	__add_sum_entry(sbi, type, sum);
 
-	__refresh_next_blkoff(sbi, curseg);
+	__refresh_next_blkoff(sbi, curseg, type);
 
 	stat_inc_block_count(sbi, curseg);
 
