@@ -4864,7 +4864,17 @@ static bool fill_evictable(struct lruvec *lruvec)
 
 		while (!list_empty(head)) {
 			bool success;
-			struct page *page = lru_to_page(head);
+			struct page *page;
+
+			/*
+			 * lru_gen_add_page() uses list_add_tail() rather
+			 * than list_add() when reclaiming is true.  Match
+			 * its ordering to avoid cold/hot inversion.
+			 */
+			if (active)
+				page = lru_to_page(head);
+			else
+				page = list_first_entry(head, struct page, lru);
 
 			VM_WARN_ON_ONCE_PAGE(PageUnevictable(page), page);
 			VM_WARN_ON_ONCE_PAGE(PageActive(page) != active, page);
@@ -4872,7 +4882,11 @@ static bool fill_evictable(struct lruvec *lruvec)
 			VM_WARN_ON_ONCE_PAGE(page_lru_gen(page) != -1, page);
 
 			del_page_from_lru_list(page, lruvec);
-			success = lru_gen_add_page(lruvec, page, false);
+			/*
+			 * Borrow reclaiming=true to place inactive pages in
+			 * the older gens.
+			 */
+			success = lru_gen_add_page(lruvec, page, !active);
 			VM_WARN_ON_ONCE(!success);
 
 			if (!--remaining)
