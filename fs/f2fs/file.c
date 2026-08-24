@@ -4860,8 +4860,6 @@ static ssize_t f2fs_file_write_iter(struct kiocb *iocb, struct iov_iter *from)
 	const size_t orig_count = iov_iter_count(from);
 	loff_t target_size;
 	int preallocated;
-	const loff_t pos = iocb->ki_pos;
-	const ssize_t count = iov_iter_count(from);
 	ssize_t ret;
 
 	if (unlikely(f2fs_cp_error(F2FS_I_SB(inode)))) {
@@ -4883,12 +4881,6 @@ static ssize_t f2fs_file_write_iter(struct kiocb *iocb, struct iov_iter *from)
 		inode_lock(inode);
 	}
 
-	if (f2fs_is_pinned_file(inode) &&
-	    !f2fs_overwrite_io(inode, pos, count)) {
-		ret = -EIO;
-		goto out_unlock;
-	}
-
 	if (unlikely(IS_IMMUTABLE(inode))) {
 		ret = -EPERM;
 		goto out_unlock;
@@ -4907,6 +4899,12 @@ static ssize_t f2fs_file_write_iter(struct kiocb *iocb, struct iov_iter *from)
 		iocb->ki_pos + iov_iter_count(from), true, true);
 	if (ret)
 		goto out_unlock;
+
+	if (f2fs_is_pinned_file(inode) &&
+	    !f2fs_overwrite_io(inode, iocb->ki_pos, iov_iter_count(from))) {
+		ret = -EIO;
+		goto out_unlock;
+	}
 
 	if (iocb->ki_flags & IOCB_NOWAIT) {
 		if (!f2fs_overwrite_io(inode, iocb->ki_pos,
