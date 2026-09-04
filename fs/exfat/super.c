@@ -242,9 +242,16 @@ static int exfat_remount(struct super_block *sb, int *flags, char *data)
 #endif
 
 	sync_filesystem(sb);
-	mutex_lock(&EXFAT_SB(sb)->s_lock);
-	exfat_clear_volume_dirty(sb);
-	mutex_unlock(&EXFAT_SB(sb)->s_lock);
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+	if ((*flags & SB_RDONLY) && !sb_rdonly(sb)) {
+#else
+	if ((*flags & MS_RDONLY) && !(sb->s_flags & MS_RDONLY)) {
+#endif
+		mutex_lock(&EXFAT_SB(sb)->s_lock);
+		exfat_clear_volume_dirty(sb);
+		mutex_unlock(&EXFAT_SB(sb)->s_lock);
+	}
 
 	return 0;
 }
@@ -1103,9 +1110,13 @@ static int exfat_reconfigure(struct fs_context *fc)
 	fc->sb_flags |= SB_NODIRATIME;
 
 	sync_filesystem(sb);
-	mutex_lock(&EXFAT_SB(sb)->s_lock);
-	exfat_clear_volume_dirty(sb);
-	mutex_unlock(&EXFAT_SB(sb)->s_lock);
+
+	if ((fc->sb_flags & (SB_FORCE | SB_RDONLY)) == SB_RDONLY &&
+	    !sb_rdonly(sb)) {
+		mutex_lock(&EXFAT_SB(sb)->s_lock);
+		exfat_clear_volume_dirty(sb);
+		mutex_unlock(&EXFAT_SB(sb)->s_lock);
+	}
 
 	return 0;
 }
