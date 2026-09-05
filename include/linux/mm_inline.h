@@ -24,6 +24,17 @@ static inline int page_is_file_lru(struct page *page)
 	return !PageSwapBacked(page);
 }
 
+/**
+ * page_flags_is_file_lru - Should the page be on a file LRU or anon LRU?
+ * @flags: The page's flags.
+ *
+ * Just like page_is_file_lru but take the page flags directly instead.
+ */
+static inline int page_flags_is_file_lru(const unsigned long *flags)
+{
+	return !test_bit(PG_swapbacked, flags);
+}
+
 static __always_inline void __update_lru_size(struct lruvec *lruvec,
 				enum lru_list lru, enum zone_type zid,
 				long nr_pages)
