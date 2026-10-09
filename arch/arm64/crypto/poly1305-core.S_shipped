@@ -311,7 +311,7 @@ poly1305_blocks_neon:
 	adc	x5,x5,xzr
 	lsr	x6,x14,#24
 	adds	x5,x5,x14,lsl#40
-	adc	x14,x6,xzr		// can be partially reduced...
+	adc	x6,x6,xzr		// preserve carry into top limb
 
 	ldp	x12,x13,[x1],#16	// load input
 	sub	x2,x2,#16
