@@ -411,6 +411,7 @@ huge_unlock:
 		spin_unlock(ptl);
 		if (pageout)
 			reclaim_pages(&page_list, true);
+		cond_resched();
 		return 0;
 	}
 
