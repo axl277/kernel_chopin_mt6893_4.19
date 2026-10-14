@@ -4630,6 +4630,7 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 	int type;
 	int scanned;
 	int reclaimed;
+	int nr_isolated = 0;
 	LIST_HEAD(list);
 	LIST_HEAD(clean);
 	struct page *page;
@@ -4644,6 +4645,11 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 	spin_lock_irq(&pgdat->lru_lock);
 
 	scanned = isolate_pages(lruvec, sc, swappiness, &type, &list);
+	list_for_each_entry(page, &list, lru)
+		nr_isolated += hpage_nr_pages(page);
+	if (nr_isolated)
+		__mod_node_page_state(pgdat, NR_ISOLATED_ANON + type,
+				      nr_isolated);
 
 	scanned += try_to_inc_min_seq(lruvec, swappiness);
 
@@ -4713,6 +4719,8 @@ retry:
 		skip_retry = true;
 		goto retry;
 	}
+
+	mod_node_page_state(pgdat, NR_ISOLATED_ANON + type, -nr_isolated);
 
 	if (need_swapping && type == LRU_GEN_ANON)
 		*need_swapping = true;
