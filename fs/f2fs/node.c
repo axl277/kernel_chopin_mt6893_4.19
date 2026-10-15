@@ -2789,6 +2789,7 @@ update_inode:
 				"nat entry is corrupted, run fsck to fix it, ino:%u, nid:%u, blkaddr:%u",
 				ni.ino, ni.nid, ni.blk_addr);
 			set_sbi_flag(sbi, SBI_NEED_FSCK);
+			f2fs_handle_error(sbi, ERROR_INCONSISTENT_NAT);
 			f2fs_put_page(ipage, 1);
 			return -EFSCORRUPTED;
 		}
