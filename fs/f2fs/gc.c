@@ -1413,8 +1413,20 @@ static int move_data_block(struct inode *inode, block_t bidx,
 		goto up_out;
 	}
 
-	fio.encrypted_page = f2fs_pagecache_get_page(META_MAPPING(fio.sbi),
-				newaddr, FGP_LOCK | FGP_CREAT, GFP_NOFS);
+	/*
+	 * If newaddr is in a sequential zone, it must be written once it is
+	 * allocated, otherwise it leaves a hole in the zone, and the following
+	 * write to the zone will fail as an unaligned write, so don't fail
+	 * here.
+	 */
+	if (f2fs_is_sequential_zone_area(fio.sbi, newaddr))
+		fio.encrypted_page = pagecache_get_page(META_MAPPING(fio.sbi),
+				newaddr, FGP_LOCK | FGP_CREAT,
+				GFP_NOFS | __GFP_NOFAIL);
+	else
+		fio.encrypted_page = f2fs_pagecache_get_page(
+				META_MAPPING(fio.sbi), newaddr,
+				FGP_LOCK | FGP_CREAT, GFP_NOFS);
 	if (!fio.encrypted_page) {
 		err = -ENOMEM;
 		f2fs_put_page(mpage, 1);
