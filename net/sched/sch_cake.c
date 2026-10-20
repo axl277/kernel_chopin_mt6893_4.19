@@ -2602,6 +2602,13 @@ static int cake_change(struct Qdisc *sch, struct nlattr *opt,
 	if (err < 0)
 		return err;
 
+	/* Once the qdisc is live, commit and reconfigure under the lock that
+	 * serializes the datapath, so a concurrent 'tc qdisc change' and the
+	 * autorate update cannot lose the configured rate.
+	 */
+	if (q->tins)
+		sch_tree_lock(sch);
+
 	if (tb[TCA_CAKE_NAT]) {
 #if IS_ENABLED(CONFIG_NF_CONNTRACK)
 		q->flow_mode &= ~CAKE_FLOW_NAT_FLAG;
@@ -2610,7 +2617,8 @@ static int cake_change(struct Qdisc *sch, struct nlattr *opt,
 #else
 		NL_SET_ERR_MSG_ATTR(extack, tb[TCA_CAKE_NAT],
 				    "No conntrack support in kernel");
-		return -EOPNOTSUPP;
+		err = -EOPNOTSUPP;
+		goto unlock;
 #endif
 	}
 
@@ -2703,13 +2711,14 @@ static int cake_change(struct Qdisc *sch, struct nlattr *opt,
 		q->fwmark_shft = q->fwmark_mask ? __ffs(q->fwmark_mask) : 0;
 	}
 
-	if (q->tins) {
-		sch_tree_lock(sch);
+	if (q->tins)
 		cake_reconfigure(sch);
+	err = 0;
+unlock:
+	if (q->tins)
 		sch_tree_unlock(sch);
-	}
 
-	return 0;
+	return err;
 }
 
 static void cake_destroy(struct Qdisc *sch)
