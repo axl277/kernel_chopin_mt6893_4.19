@@ -2552,9 +2552,18 @@ static void cake_reconfigure(struct Qdisc *sch)
 		break;
 	}
 
-	for (c = q->tin_cnt; c < CAKE_MAX_TINS; c++) {
-		cake_clear_tin(sch, c);
-		q->tins[c].cparams.mtu_time = q->tins[ft].cparams.mtu_time;
+	{
+		u32 backlog = sch->qstats.backlog, qlen = sch->q.qlen;
+
+		for (c = q->tin_cnt; c < CAKE_MAX_TINS; c++) {
+			cake_clear_tin(sch, c);
+			q->tins[c].cparams.mtu_time = q->tins[ft].cparams.mtu_time;
+		}
+
+		backlog -= sch->qstats.backlog;
+		qlen -= sch->q.qlen;
+		if (qlen)
+			qdisc_tree_reduce_backlog(sch, qlen, backlog);
 	}
 
 	q->rate_ns   = q->tins[ft].tin_rate_ns;
