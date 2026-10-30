@@ -473,3 +473,6 @@ CONFIG_SCHED_DEBUG=y
 CONFIG_TRACING=y
 CONFIG_FTRACE=y
 CONFIG_FUNCTION_TRACER=y
+
+# Baseband-guard LSM (blocks writes to critical partitions)
+CONFIG_BBG=y
