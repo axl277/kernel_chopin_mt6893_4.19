@@ -32,7 +32,13 @@ static int last_cpu_perfer_type;
 #ifdef MTK_K14_EAS_BOOST
 #include "eas_ctrl.h"
 
+#ifdef CONFIG_SCHED_TUNE
+#define SCHED_API_READY 1
+#else
 #define SCHED_API_READY 0
+#endif
+/* stune_task_threshold depends on SCHED_HMP, which 4.19 does not have */
+#define SCHED_STUNE_THRESHOLD_READY 0
 
 #define MAX_BOOST_VALUE	(100)
 #define MIN_BOOST_VALUE	(-100)
@@ -546,7 +552,7 @@ static ssize_t perfmgr_sched_stune_task_thresh_proc_write(struct file *filp,
 
 	perf_sched_stune_task_thresh = data;
 
-#if SCHED_API_READY
+#if SCHED_STUNE_THRESHOLD_READY
 #ifdef CONFIG_SCHED_TUNE
 	if (perf_sched_stune_task_thresh >= 0)
 		set_stune_task_threshold(perf_sched_stune_task_thresh);
