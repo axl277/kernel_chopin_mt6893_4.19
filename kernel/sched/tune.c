@@ -1069,6 +1069,39 @@ schedtune_init_cgroups(void)
 }
 
 #ifdef CONFIG_SCHED_TUNE
+int boost_write_for_perf_idx(int idx, int boost_value)
+{
+	struct schedtune *ct;
+
+	if (boost_value < 0 || boost_value > 100)
+		printk_deferred("warn: boost value should be 0~100\n");
+
+	if (boost_value >= 100)
+		boost_value = 100;
+	else if (boost_value <= 0)
+		boost_value = 0;
+
+	if (!is_group_idx_valid(idx))
+		return -ERANGE;
+
+	ct = allocated_group[idx];
+	if (ct) {
+		rcu_read_lock();
+		ct->boost = boost_value;
+
+		/* Update CPU boost */
+		schedtune_boostgroup_update(ct->idx, ct->boost);
+		rcu_read_unlock();
+	} else {
+		printk_deferred("error: stune group idx=%d is nonexistent\n",
+				idx);
+		return -EINVAL;
+	}
+
+	return 0;
+}
+EXPORT_SYMBOL(boost_write_for_perf_idx);
+
 int prefer_idle_for_perf_idx(int idx, int prefer_idle)
 {
 	struct schedtune *ct = NULL;
