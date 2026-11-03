@@ -1880,6 +1880,16 @@ fetch_events:
 
 		__remove_wait_queue(&ep->wq, &wait);
 		__set_current_state(TASK_RUNNING);
+
+		/*
+		 * A fatal signal short-circuits the fetch above. The wakeup
+		 * that got us here may have been the only one for the events
+		 * on ->rdllist, so pass it on to the next waiter, as
+		 * ep_scan_ready_list() would have.
+		 */
+		if (res == -EINTR && fatal_signal_pending(current) &&
+		    !list_empty(&ep->rdllist))
+			wake_up_locked(&ep->wq);
 	}
 check_events:
 	/* Is it worth to try to dig for events ? */
