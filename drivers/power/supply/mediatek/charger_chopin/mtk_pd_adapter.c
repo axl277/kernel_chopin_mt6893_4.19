@@ -76,6 +76,8 @@ struct mtk_pd_adapter_info {
 	struct tcpm_svid_list *adapter_svid_list;
 };
 
+static int pd_set_pd_verify_process(struct adapter_device *dev, int verify_in_process);
+
 static int pd_tcp_notifier_call(struct notifier_block *pnb,
 				unsigned long event, void *data)
 {
@@ -95,11 +97,13 @@ static int pd_tcp_notifier_call(struct notifier_block *pnb,
 			pinfo->adapter_dev->uvdm_state = USBPD_UVDM_DISCONNECT;
 			pinfo->adapter_dev->verifed = 0;
 			pinfo->adapter_dev->verify_process = 0;
+			pd_set_pd_verify_process(pinfo->adapter_dev, 0);
 			notify_adapter_event(MTK_PD_ADAPTER,
 				MTK_PD_CONNECT_NONE, NULL);
 			break;
 
 		case PD_CONNECT_HARD_RESET:
+			pd_set_pd_verify_process(pinfo->adapter_dev, 0);
 			notify_adapter_event(MTK_PD_ADAPTER,
 				MTK_PD_CONNECT_HARD_RESET, NULL);
 			break;
