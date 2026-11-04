@@ -26,7 +26,7 @@ static struct mtk_pinctrl *g_hw;
 static void mtk_gpio_find_mtk_pinctrl_dev(void)
 {
 	struct gpio_desc *gdesc;
-	unsigned int pin = ARCH_NR_GPIOS - 1;
+	int pin = ARCH_NR_GPIOS - 1;
 
 	do {
 		gdesc = gpio_to_desc(pin);
@@ -39,8 +39,8 @@ static void mtk_gpio_find_mtk_pinctrl_dev(void)
 			return;
 		}
 
-		pin = (pin + 1) - gdesc->gdev->chip->base;
-	} while (pin > 0);
+		pin = gdesc->gdev->chip->base - 1;
+	} while (pin >= 0);
 }
 
 int gpio_get_tristate_input(unsigned int pin)
@@ -392,7 +392,7 @@ static int mtk_gpio_create_attr(void)
 {
 	struct mtk_pinctrl *hw = NULL;
 	struct gpio_desc *gdesc;
-	unsigned int pin = ARCH_NR_GPIOS - 1;
+	int pin = ARCH_NR_GPIOS - 1;
 	int err = 0;
 
 	do {
@@ -415,8 +415,8 @@ static int mtk_gpio_create_attr(void)
 			}
 		}
 
-		pin = (pin + 1) - gdesc->gdev->chip->base;
-	} while (pin > 0);
+		pin = gdesc->gdev->chip->base - 1;
+	} while (pin >= 0);
 
 	return err;
 }
