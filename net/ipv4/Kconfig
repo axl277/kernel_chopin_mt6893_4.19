@@ -798,6 +798,21 @@ config DEFAULT_TCP_CONG
 	default "bbr3" if DEFAULT_BBR3
 	default "cubic"
 
+config TCP_CONG_IGNORE_INIT_DEFAULT
+	bool "Ignore default congestion control writes from init"
+	depends on TCP_CONG_ADVANCED
+	default n
+	help
+	  Ignore writes to net.ipv4.tcp_congestion_control made by init
+	  (PID 1) or an init subcontext (a child of PID 1 named "init", such
+	  as Android's vendor_init) in the initial network namespace, so
+	  DEFAULT_TCP_CONG stays the default even if the vendor init scripts
+	  set another algorithm.
+	  The write is reported as successful and logged. Writes from any
+	  other process, and per-socket TCP_CONGESTION, are not affected.
+
+	  If unsure, say N.
+
 config TCP_MD5SIG
 	bool "TCP: MD5 Signature Option support (RFC2385)"
 	select CRYPTO

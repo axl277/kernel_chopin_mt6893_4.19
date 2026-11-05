@@ -221,6 +221,25 @@ static int ipv4_fwd_update_priority(struct ctl_table *table, int write,
 	return ret;
 }
 
+/* init itself, or an init subcontext such as Android's vendor_init */
+static bool tcp_ca_write_from_init(void)
+{
+	struct task_struct *parent;
+	bool ret;
+
+	if (is_global_init(current))
+		return true;
+	if (strcmp(current->comm, "init"))
+		return false;
+
+	rcu_read_lock();
+	parent = rcu_dereference(current->real_parent);
+	ret = is_global_init(parent);
+	rcu_read_unlock();
+
+	return ret;
+}
+
 static int proc_tcp_congestion_control(struct ctl_table *ctl, int write,
 				       void *buffer, size_t *lenp, loff_t *ppos)
 {
@@ -236,8 +255,15 @@ static int proc_tcp_congestion_control(struct ctl_table *ctl, int write,
 	tcp_get_default_congestion_control(net, val);
 
 	ret = proc_dostring(&tbl, write, buffer, lenp, ppos);
-	if (write && ret == 0)
+	if (write && ret == 0) {
+		if (IS_ENABLED(CONFIG_TCP_CONG_IGNORE_INIT_DEFAULT) &&
+		    tcp_ca_write_from_init() && net_eq(net, &init_net)) {
+			pr_info("TCP: ignoring default congestion control \"%s\" from init\n",
+				val);
+			return 0;
+		}
 		ret = tcp_set_default_congestion_control(net, val);
+	}
 	return ret;
 }
 
