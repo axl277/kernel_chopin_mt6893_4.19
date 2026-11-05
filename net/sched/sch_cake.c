@@ -2714,7 +2714,7 @@ static int cake_change(struct Qdisc *sch, struct nlattr *opt,
 	if (q->tins)
 		cake_reconfigure(sch);
 	err = 0;
-unlock:
+unlock: __maybe_unused
 	if (q->tins)
 		sch_tree_unlock(sch);
 
