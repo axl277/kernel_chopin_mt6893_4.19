@@ -2631,6 +2631,11 @@ skb_sk_is_prefetched(struct sk_buff *skb)
 /* This helper checks if a socket is a full socket,
  * ie _not_ a timewait or request socket.
  */
+static inline bool sk_is_tcp(const struct sock *sk)
+{
+	return sk->sk_type == SOCK_STREAM && sk->sk_protocol == IPPROTO_TCP;
+}
+
 static inline bool sk_fullsock(const struct sock *sk)
 {
 	return (1 << sk->sk_state) & ~(TCPF_TIME_WAIT | TCPF_NEW_SYN_RECV);
