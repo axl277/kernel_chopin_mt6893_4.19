@@ -128,6 +128,28 @@ do {                                                            \
 	__kunmap_atomic(addr);                                  \
 } while (0)
 
+/*
+ * kmap_local_page() / kunmap_local(), after mainline f3ba3c710ac5
+ * ("mm/highmem: Provide kmap_local*"). Without HIGHMEM the mapping is
+ * page_address() as in mainline, so the section stays preemptible and
+ * may sleep. With HIGHMEM fall back to kmap_atomic().
+ */
+#ifdef CONFIG_HIGHMEM
+#define kmap_local_page(page)	kmap_atomic(page)
+#define kunmap_local(addr)	kunmap_atomic(addr)
+#else
+static inline void *kmap_local_page(struct page *page)
+{
+	return page_address(page);
+}
+
+#define kunmap_local(addr)					\
+do {								\
+	BUILD_BUG_ON(__same_type((addr), struct page *));	\
+	(void)(addr);						\
+} while (0)
+#endif
+
 
 /* when CONFIG_HIGHMEM is not set these will be plain clear/copy_page */
 #ifndef clear_user_highpage
