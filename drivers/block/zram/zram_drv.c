@@ -1977,12 +1977,7 @@ static void zram_bio_discard(struct zram *zram, struct bio *bio)
 static int zram_bvec_rw(struct zram *zram, struct bio_vec *bvec, u32 index,
 			int offset, unsigned int op, struct bio *bio)
 {
-	unsigned long start_time = jiffies;
-	struct request_queue *q = zram->disk->queue;
 	int ret;
-
-	generic_start_io_acct(q, op, bvec->bv_len >> SECTOR_SHIFT,
-			&zram->disk->part0);
 
 	if (!op_is_write(op)) {
 		ret = zram_bvec_read(zram, bvec, index, offset, bio);
@@ -1990,8 +1985,6 @@ static int zram_bvec_rw(struct zram *zram, struct bio_vec *bvec, u32 index,
 	} else {
 		ret = zram_bvec_write(zram, bvec, index, offset, bio);
 	}
-
-	generic_end_io_acct(q, op, &zram->disk->part0, start_time);
 
 	zram_slot_lock(zram, index);
 	zram_accessed(zram, index);
@@ -2009,24 +2002,26 @@ static int zram_bvec_rw(struct zram *zram, struct bio_vec *bvec, u32 index,
 
 static void __zram_make_request(struct zram *zram, struct bio *bio)
 {
+	struct request_queue *q = zram->disk->queue;
 	struct bvec_iter iter;
 	struct bio_vec bv;
+	unsigned long start_time = jiffies;
 
+	generic_start_io_acct(q, bio_op(bio), bio_sectors(bio),
+			&zram->disk->part0);
 	bio_for_each_segment(bv, bio, iter) {
 		u32 index = iter.bi_sector >> SECTORS_PER_PAGE_SHIFT;
 		u32 offset = (iter.bi_sector & (SECTORS_PER_PAGE - 1)) <<
 				SECTOR_SHIFT;
 
 		if (zram_bvec_rw(zram, &bv, index, offset, bio_op(bio),
-				bio) < 0)
-			goto out;
+				bio) < 0) {
+			bio->bi_status = BLK_STS_IOERR;
+			break;
+		}
 	}
-
+	generic_end_io_acct(q, bio_op(bio), &zram->disk->part0, start_time);
 	bio_endio(bio);
-	return;
-
-out:
-	bio_io_error(bio);
 }
 
 /*
@@ -2086,6 +2081,7 @@ static int zram_rw_page(struct block_device *bdev, sector_t sector,
 	u32 index;
 	struct zram *zram;
 	struct bio_vec bv;
+	unsigned long start_time;
 
 	if (PageTransHuge(page))
 		return -ENOTSUPP;
@@ -2104,7 +2100,12 @@ static int zram_rw_page(struct block_device *bdev, sector_t sector,
 	bv.bv_len = PAGE_SIZE;
 	bv.bv_offset = 0;
 
+	start_time = jiffies;
+	generic_start_io_acct(zram->disk->queue, op, SECTORS_PER_PAGE,
+			&zram->disk->part0);
 	ret = zram_bvec_rw(zram, &bv, index, offset, op, NULL);
+	generic_end_io_acct(zram->disk->queue, op, &zram->disk->part0,
+			start_time);
 out:
 	/*
 	 * If I/O fails, just return error(ie, non-zero) without
