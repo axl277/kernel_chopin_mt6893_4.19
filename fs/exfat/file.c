@@ -691,6 +691,18 @@ static int exfat_extend_valid_size(struct file *file, loff_t new_valid_size)
 			goto out;
 
 		off = offset_in_page(pos);
+
+		/*
+		 * The block holding the old valid_size is mapped, not new, so
+		 * write_begin may have read its stale tail from disk. Zero
+		 * from valid_size to the end of that block before extending.
+		 */
+		if (pos & (inode->i_sb->s_blocksize - 1)) {
+			u32 blen = inode->i_sb->s_blocksize -
+				(pos & (inode->i_sb->s_blocksize - 1));
+
+			zero_user(page, off, min(blen, len));
+		}
 		page_zero_new_buffers(page, off, off + len);
 
 		err = ops->write_end(file, mapping, pos, len, len, page, NULL);
