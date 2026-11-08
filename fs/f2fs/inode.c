@@ -873,7 +873,6 @@ retry:
 		}
 	}
 
-	dquot_free_inode(inode);
 	if (!is_sbi_flag_set(sbi, SBI_IS_FREEZING))
 		sb_end_intwrite(inode->i_sb);
 no_delete:
