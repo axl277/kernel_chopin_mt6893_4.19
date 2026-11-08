@@ -1691,7 +1691,7 @@ static void f2fs_put_super(struct super_block *sb)
 	kfree(sbi);
 }
 
-int f2fs_sync_fs(struct super_block *sb, int sync)
+int __f2fs_sync_fs(struct super_block *sb, int sync, bool background)
 {
 	struct f2fs_sb_info *sbi = F2FS_SB(sb);
 	int err = 0;
@@ -1707,11 +1707,18 @@ int f2fs_sync_fs(struct super_block *sb, int sync)
 		return -EAGAIN;
 
 	if (sync) {
+		if (background)
+			stat_inc_cp_call_count(sbi, BACKGROUND);
 		stat_inc_cp_call_count(sbi, TOTAL_CALL);
 		err = f2fs_issue_checkpoint(sbi);
 	}
 
 	return err;
+}
+
+int f2fs_sync_fs(struct super_block *sb, int sync)
+{
+	return __f2fs_sync_fs(sb, sync, false);
 }
 
 static int f2fs_sync_fs_super(struct super_block *sb, int sync)

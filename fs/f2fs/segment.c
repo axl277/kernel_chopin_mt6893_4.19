@@ -538,8 +538,7 @@ do_sync:
 
 		mutex_unlock(&sbi->flush_lock);
 	}
-	stat_inc_cp_call_count(sbi, BACKGROUND);
-	f2fs_sync_fs(sbi->sb, 1);
+	__f2fs_sync_fs(sbi->sb, 1, true);
 }
 
 static int __submit_flush_wait(struct f2fs_sb_info *sbi,
