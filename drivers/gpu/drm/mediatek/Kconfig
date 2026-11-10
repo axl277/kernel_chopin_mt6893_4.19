@@ -88,6 +88,17 @@ config MTK_MT6382_BDG
 	  Normal project will disable it first
 	  If you are not sure about this, do not set it to y
 
+config MTK_DSI_DYNFPS_VFP_FIX
+	bool "Program VFP when HFP and VFP both change on DSI fps switch"
+	depends on DRM_MEDIATEK && !MTK_MT6382_BDG
+	default n
+	help
+	  On a video mode dynamic fps switch where both htotal and vtotal
+	  change, the DSI driver only programs HFP and leaves VFP and
+	  vm.vfront_porch at the old mode value. Say Y to also program
+	  VFP in that case, so the panel scans at the requested rate.
+	  If unsure, say N.
+
 config MTK_SLD_SUPPORT
 	bool "Support subdued light display feature"
 	default n
