@@ -1056,6 +1056,9 @@ schedtune_css_online(struct cgroup_subsys_state *css)
 	    schedtune_is_top_app(css))
 		st->prefer_idle = 1;
 
+	if (CONFIG_SCHED_TUNE_TOP_APP_BOOST && schedtune_is_top_app(css))
+		boost_write(css, NULL, CONFIG_SCHED_TUNE_TOP_APP_BOOST);
+
 	return 0;
 }
 

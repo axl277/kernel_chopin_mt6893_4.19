@@ -289,6 +289,16 @@ static int check_uclamp_value(int value)
 }
 
 #ifdef CONFIG_SCHED_TUNE
+/* boost a group falls back to when no kicker asks for one */
+static inline int default_boost_value(int cgroup_idx)
+{
+#ifdef CONFIG_SCHED_TUNE_TOP_APP_BOOST
+	if (cgroup_idx == CGROUP_TA)
+		return CONFIG_SCHED_TUNE_TOP_APP_BOOST;
+#endif
+	return 0;
+}
+
 int update_eas_boost_value(int kicker, int cgroup_idx, int value)
 {
 	int final_boost = 0;
@@ -336,6 +346,9 @@ int update_eas_boost_value(int kicker, int cgroup_idx, int value)
 
 		set_bit(i, &policy_mask[cgroup_idx]);
 	}
+
+	if (!policy_mask[cgroup_idx])
+		final_boost = default_boost_value(cgroup_idx);
 
 	current_boost_value[cgroup_idx] = check_boost_value(final_boost);
 
@@ -690,7 +703,8 @@ static ssize_t perfmgr_debug_ta_boost_proc_write(
 #if SCHED_API_READY
 #ifdef CONFIG_SCHED_TUNE
 	boost_write_for_perf_idx(CGROUP_TA,
-			debug_boost_value[CGROUP_TA]);
+			debug_boost_value[CGROUP_TA] ?:
+			default_boost_value(CGROUP_TA));
 #endif
 #endif
 	return cnt;
@@ -797,7 +811,7 @@ int eas_ctrl_init(struct proc_dir_entry *parent)
 #if defined(CONFIG_SCHED_TUNE)
 	/* boost value */
 	for (i = 0; i < NR_CGROUP; i++) {
-		current_boost_value[i] = 0;
+		current_boost_value[i] = default_boost_value(i);
 		for (j = 0; j < EAS_MAX_KIR; j++)
 			boost_value[i][j] = 0;
 		prefer_idle[i] = 0;
