@@ -6944,9 +6944,29 @@ static void mtk_dsi_vdo_timing_change(struct mtk_dsi *dsi,
 			hfp = adjusted_mode.hsync_start -
 				adjusted_mode.hdisplay;
 		dsi->vm.hfront_porch = hfp;
+#ifdef CONFIG_MTK_DSI_DYNFPS_VFP_FIX
+		/*
+		 * htotal and vtotal both changed (e.g. 30Hz LP <-> 120Hz), so
+		 * the VFP branch below is skipped. Apply the new VFP here while
+		 * vdo mode is stopped, computed the same way that branch does.
+		 */
+		if (fps_chg_index & DYNFPS_DSI_VFP) {
+			vfp = adjusted_mode.vsync_start -
+				adjusted_mode.vdisplay;
+			if (dsi->mipi_hopping_sta && dsi->ext->params->dyn.vfp)
+				t_vfp = dsi->ext->params->dyn.vfp;
+			else
+				t_vfp = vfp;
+			dsi->vm.vfront_porch = t_vfp;
+		}
+#endif
 
 		mtk_dsi_calc_vdo_timing(dsi);
 		mtk_dsi_porch_setting(comp, handle, DSI_HFP, dsi->hfp_byte);
+#ifdef CONFIG_MTK_DSI_DYNFPS_VFP_FIX
+		if (fps_chg_index & DYNFPS_DSI_VFP)
+			mtk_dsi_porch_setting(comp, handle, DSI_VFP, t_vfp);
+#endif
 
 		/*1.2 send cmd: send cmd*/
 		mtk_dsi_send_switch_cmd(dsi, handle, mtk_crtc, src_mode, adjusted_mode.vrefresh);
