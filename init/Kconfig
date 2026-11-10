@@ -1215,24 +1215,6 @@ config SCHED_TUNE_TOP_APP_PREFER_IDLE
 
 	  If unsure, say N.
 
-config SCHED_TUNE_TOP_APP_BOOST
-	int "Default boost for the top-app schedtune group"
-	depends on SCHED_TUNE
-	range 0 100
-	default 0
-	help
-	  Create the "top-app" schedtune group with this schedtune.boost
-	  value, applied through the normal boost update path, so the
-	  foreground app's tasks get a utilization margin that raises CPU
-	  frequency. On MediaTek SoCs the perfmgr eas_ctrl driver also
-	  restores this value for top-app when its kickers clear their boost
-	  requests, instead of writing 0.
-
-	  Writes to schedtune.boost, active perfmgr kicker requests and the
-	  perfmgr debug_ta_boost override still take effect.
-
-	  0 keeps the existing behaviour. If unsure, say 0.
-
 config SYSFS_DEPRECATED
 	bool "Enable deprecated sysfs features to support old userspace tools"
 	depends on SYSFS
