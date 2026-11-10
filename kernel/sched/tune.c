@@ -586,11 +586,46 @@ prefer_idle_read(struct cgroup_subsys_state *css, struct cftype *cft)
 	return st->prefer_idle;
 }
 
+/* the top-level "top-app" group Android creates for the foreground app */
+static bool schedtune_is_top_app(struct cgroup_subsys_state *css)
+{
+	return css->parent == &root_schedtune.css &&
+		!strcmp(css->cgroup->kn->name, "top-app");
+}
+
+/* init itself, or an init subcontext such as Android's vendor_init */
+static bool schedtune_write_from_init(void)
+{
+	struct task_struct *parent;
+	bool ret;
+
+	if (is_global_init(current))
+		return true;
+	if (strcmp(current->comm, "init"))
+		return false;
+
+	rcu_read_lock();
+	parent = rcu_dereference(current->real_parent);
+	ret = is_global_init(parent);
+	rcu_read_unlock();
+
+	return ret;
+}
+
 static int
 prefer_idle_write(struct cgroup_subsys_state *css, struct cftype *cft,
 	    u64 prefer_idle)
 {
 	struct schedtune *st = css_st(css);
+
+	if (IS_ENABLED(CONFIG_SCHED_TUNE_TOP_APP_PREFER_IDLE) && !prefer_idle &&
+	    schedtune_is_top_app(css) && schedtune_write_from_init()) {
+		pr_info_ratelimited("schedtune: ignoring top-app prefer_idle %llu from %s[%d]\n",
+				    prefer_idle, current->comm,
+				    task_pid_nr(current));
+		return 0;
+	}
+
 	st->prefer_idle = !!prefer_idle;
 
 	return 0;
@@ -1018,8 +1053,7 @@ schedtune_css_online(struct cgroup_subsys_state *css)
 	struct schedtune *st = css_st(css);
 
 	if (IS_ENABLED(CONFIG_SCHED_TUNE_TOP_APP_PREFER_IDLE) &&
-	    css->parent == &root_schedtune.css &&
-	    !strcmp(css->cgroup->kn->name, "top-app"))
+	    schedtune_is_top_app(css))
 		st->prefer_idle = 1;
 
 	return 0;
