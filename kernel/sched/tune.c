@@ -1012,6 +1012,19 @@ out:
 	return ERR_PTR(-ENOMEM);
 }
 
+static int
+schedtune_css_online(struct cgroup_subsys_state *css)
+{
+	struct schedtune *st = css_st(css);
+
+	if (IS_ENABLED(CONFIG_SCHED_TUNE_TOP_APP_PREFER_IDLE) &&
+	    css->parent == &root_schedtune.css &&
+	    !strcmp(css->cgroup->kn->name, "top-app"))
+		st->prefer_idle = 1;
+
+	return 0;
+}
+
 static void
 schedtune_boostgroup_release(struct schedtune *st)
 {
@@ -1041,6 +1054,7 @@ schedtune_css_free(struct cgroup_subsys_state *css)
 
 struct cgroup_subsys schedtune_cgrp_subsys = {
 	.css_alloc	= schedtune_css_alloc,
+	.css_online	= schedtune_css_online,
 	.css_free	= schedtune_css_free,
 	.can_attach     = schedtune_can_attach,
 	.cancel_attach  = schedtune_cancel_attach,

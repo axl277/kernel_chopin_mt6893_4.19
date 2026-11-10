@@ -1195,6 +1195,22 @@ config SCHED_SYNC_HINT_IDLE_ONLY
 
 	  If unsure, say N.
 
+config SCHED_TUNE_TOP_APP_PREFER_IDLE
+	bool "Turn on prefer_idle for the top-app schedtune group by default"
+	depends on SCHED_TUNE
+	default n
+	help
+	  Create the "top-app" schedtune group with prefer_idle set, so the
+	  foreground app's threads are treated as latency sensitive and EAS
+	  wakeups favour idle CPUs over packing. On MediaTek SoCs the perfmgr
+	  eas_ctrl driver also keeps top-app prefer_idle on when its kickers
+	  clear their requests, instead of resetting it to 0.
+
+	  Writes to schedtune.prefer_idle and the perfmgr debug_prefer_idle
+	  override still take effect.
+
+	  If unsure, say N.
+
 config SYSFS_DEPRECATED
 	bool "Enable deprecated sysfs features to support old userspace tools"
 	depends on SYSFS
