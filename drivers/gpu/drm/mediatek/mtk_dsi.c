@@ -7149,7 +7149,7 @@ static int mtk_dsi_io_cmd(struct mtk_ddp_comp *comp, struct cmdq_pkt *handle,
 
 		panel_ext = mtk_dsi_get_panel_ext(comp);
 
-		if (!panel_ext && !panel_ext->params) {
+		if (!panel_ext || !panel_ext->params) {
 			DDPINFO("%s, DSI_VFP_DEFAULT_MODE fail, panel_ext is NULL\n", __func__);
 			break;
 		}
