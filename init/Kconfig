@@ -1178,6 +1178,23 @@ config SCHED_TUNE
 
 	  If unsure, say N.
 
+config SCHED_SYNC_HINT_IDLE_ONLY
+	bool "Follow the sync wakeup hint only when the waker CPU frees up"
+	depends on SMP
+	default n
+	help
+	  With kernel.sched_sync_hint_enable set, find_energy_efficient_cpu()
+	  puts a task woken with WF_SYNC on the waker's CPU after checking
+	  only affinity and isolation. If that CPU has other runnable tasks,
+	  the wakee queues behind them even when other CPUs are idle.
+
+	  Say Y to follow the hint only when the waker is the only runnable
+	  task on its CPU and the wakee fits that CPU's capacity, as Android
+	  common kernels 5.10 and later do. Otherwise the wakeup goes through
+	  the normal energy-aware selection.
+
+	  If unsure, say N.
+
 config SYSFS_DEPRECATED
 	bool "Enable deprecated sysfs features to support old userspace tools"
 	depends on SYSFS
