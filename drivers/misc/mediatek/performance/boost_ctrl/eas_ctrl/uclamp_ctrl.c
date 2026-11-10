@@ -178,6 +178,13 @@ int update_eas_uclamp_min(int kicker, int cgroup_idx, int value)
 EXPORT_SYMBOL(update_eas_uclamp_min);
 
 #ifdef CONFIG_SCHED_TUNE
+/* top-app keeps prefer_idle on when no kicker asks for it */
+static inline bool prefer_idle_default_on(int cgroup_idx)
+{
+	return IS_ENABLED(CONFIG_SCHED_TUNE_TOP_APP_PREFER_IDLE) &&
+		cgroup_idx == CGROUP_TA;
+}
+
 int update_prefer_idle_value(int kicker, int cgroup_idx, int value)
 {
 	if (cgroup_idx < 0 || cgroup_idx >= NR_CGROUP) {
@@ -198,7 +205,8 @@ int update_prefer_idle_value(int kicker, int cgroup_idx, int value)
 		clear_bit(kicker, &prefer_idle[cgroup_idx]);
 
 	if (debug_prefer_idle[cgroup_idx] == -1) {
-		if (prefer_idle[cgroup_idx] > 0)
+		if (prefer_idle[cgroup_idx] > 0 ||
+		    prefer_idle_default_on(cgroup_idx))
 			prefer_idle_for_perf_idx(cgroup_idx, 1);
 		else
 			prefer_idle_for_perf_idx(cgroup_idx, 0);
@@ -580,7 +588,8 @@ static ssize_t perfmgr_debug_prefer_idle_proc_write(
 		else if (data == 0)
 			prefer_idle_for_perf_idx(cgroup, 0);
 		else {
-			if (prefer_idle[cgroup] > 0)
+			if (prefer_idle[cgroup] > 0 ||
+			    prefer_idle_default_on(cgroup))
 				prefer_idle_for_perf_idx(cgroup, 1);
 			else
 				prefer_idle_for_perf_idx(cgroup, 0);
