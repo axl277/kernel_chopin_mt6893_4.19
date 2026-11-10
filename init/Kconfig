@@ -1206,7 +1206,11 @@ config SCHED_TUNE_TOP_APP_PREFER_IDLE
 	  eas_ctrl driver also keeps top-app prefer_idle on when its kickers
 	  clear their requests, instead of resetting it to 0.
 
-	  Writes to schedtune.prefer_idle and the perfmgr debug_prefer_idle
+	  Writes of 0 to top-app schedtune.prefer_idle from init (PID 1) or
+	  an init subcontext (a child of PID 1 named "init", such as
+	  Android's vendor_init) are logged and ignored, so vendor init
+	  scripts cannot turn it back off at boot. Writes from any other
+	  process, writes to other groups and the perfmgr debug_prefer_idle
 	  override still take effect.
 
 	  If unsure, say N.
