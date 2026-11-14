@@ -223,7 +223,7 @@ soter_config_shm_memremap(void **memremaped_shm)
 	reserved_mem->size = size;
 #endif
 
-	IMSG_INFO("reserved memory @ 0x%llx, size %zx\n",
+	pr_info("soter: reserved memory @ 0x%llx, size %zx\n",
 		(unsigned long long)paddr, size);
 
 	if (size < 2 * SOTER_SHM_NUM_PRIV_PAGES * PAGE_SIZE) {
