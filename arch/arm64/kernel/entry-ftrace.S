@@ -96,6 +96,8 @@
  *     - ftrace_graph_caller to set up an exit hook
  */
 ENTRY(_mcount)
+	.globl __mcount_nocfi
+__mcount_nocfi:
 	mcount_enter
 
 	ldr_l	x2, ftrace_trace_function
@@ -129,6 +131,8 @@ ENDPROC(_mcount)
  * NOP when disabled per-function base.
  */
 ENTRY(_mcount)
+	.globl __mcount_nocfi
+__mcount_nocfi:
 	ret
 ENDPROC(_mcount)
 
