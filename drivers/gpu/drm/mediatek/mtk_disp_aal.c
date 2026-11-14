@@ -564,8 +564,13 @@ int mtk_drm_ioctl_aal_eventctl(struct drm_device *dev, void *data,
 	}
 	if (spin_trylock_irqsave(&g_aal_clock_lock, clockflags)) {
 		if (atomic_read(&aal_data->is_clock_on) != 1) {
+			/*
+			 * Nothing to program while the clock is off. A disable
+			 * has nothing to undo, since INTEN is not part of the
+			 * backup set, and an enable is redone by FRAME_DIRTY
+			 * once the clock is back on.
+			 */
 			AALFLOW_LOG("clock is off\n");
-			ret = -EFAULT;
 		} else
 			disp_aal_set_interrupt(comp, *enabled);
 		spin_unlock_irqrestore(&g_aal_clock_lock, clockflags);
