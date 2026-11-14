@@ -405,6 +405,14 @@ static uint32_t (*w2)(uint16_t);
 static int
 is_mcounted_section_name(char const *const txtname)
 {
+	/*
+	 * With CONFIG_CFI_CLANG, LTO places the CFI jump table entries in
+	 * .text..L.cfi.jumptable* sections. The entry for _mcount is a plain
+	 * "b _mcount", not a call site, and must not be recorded.
+	 */
+	if (strncmp(".text..L.cfi.jumptable", txtname, 22) == 0)
+		return 0;
+
 	return strncmp(".text",          txtname, 5) == 0 ||
 		strcmp(".init.text",     txtname) == 0 ||
 		strcmp(".ref.text",      txtname) == 0 ||
