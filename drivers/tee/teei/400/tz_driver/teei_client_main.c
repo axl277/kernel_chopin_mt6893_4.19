@@ -557,13 +557,7 @@ static int init_teei_framework(void)
 
 	TEEI_BOOT_FOOTPRINT("TEEI BOOT Stage1 Completed");
 
-	/*
-	 * Keep the boot VFS buffer allocated: the secure OS may keep using
-	 * it after stage 1, and freeing it hands the pages back to the page
-	 * allocator while the TEE still writes to them.
-	 */
-	pr_info("teei: boot vfs buffer at %pa\n",
-		&(phys_addr_t){ virt_to_phys((void *)boot_vfs_addr) });
+	free_pages(boot_vfs_addr, get_order(ROUND_UP(VFS_SIZE, SZ_4K)));
 
 	boot_soter_flag = END_STATUS;
 	if (soter_error_flag == 1)
