@@ -8213,7 +8213,7 @@ static int __init ISP_Init(void)
 					i += PAGE_SIZE;
 
 				pBuf_kmalloc[j] =
-					kmalloc(i + 2 * PAGE_SIZE, GFP_KERNEL);
+					alloc_pages_exact(i + 2 * PAGE_SIZE, GFP_KERNEL);
 
 				if ((pBuf_kmalloc[j]) == NULL) {
 					LOG_NOTICE("mem not enough\n");
@@ -8222,7 +8222,7 @@ static int __init ISP_Init(void)
 				memset(pBuf_kmalloc[j], 0x00, i);
 				Tbl_RTBuf_MMPSize[j] = (i / PAGE_SIZE) + 2;
 			} else {
-				pBuf_kmalloc[j] = kmalloc(
+				pBuf_kmalloc[j] = alloc_pages_exact(
 					(RT_BUF_TBL_NPAGES + 2) * PAGE_SIZE,
 					GFP_KERNEL);
 
@@ -8406,7 +8406,8 @@ static void __exit ISP_Exit(void)
 					((unsigned long)pTbl_RTBuf[j]) + i));
 			}
 			/* free the memory areas */
-			kfree(pBuf_kmalloc[j]);
+			free_pages_exact(pBuf_kmalloc[j],
+					 Tbl_RTBuf_MMPSize[j] * PAGE_SIZE);
 		}
 	}
 
