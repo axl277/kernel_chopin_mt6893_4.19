@@ -12,8 +12,16 @@
 #define __ASM_FTRACE_H
 
 #include <asm/insn.h>
+#include <asm/memory.h>
 
-#define MCOUNT_ADDR		((unsigned long)_mcount)
+/*
+ * With CONFIG_CFI_CLANG, taking the address of _mcount from C yields its
+ * CFI jump table entry, while the compiler emits "bl _mcount" to the real
+ * symbol, so ftrace_make_nop() fails to match the call site. Take the
+ * address through the __mcount_nocfi alias: a direct reference to _mcount
+ * would itself be picked up by recordmcount as a call site.
+ */
+#define MCOUNT_ADDR		((unsigned long)__va_function(__mcount_nocfi))
 #define MCOUNT_INSN_SIZE	AARCH64_INSN_SIZE
 
 #ifndef __ASSEMBLY__
