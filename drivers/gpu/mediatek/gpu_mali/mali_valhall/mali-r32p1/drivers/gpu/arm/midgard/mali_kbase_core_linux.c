@@ -167,7 +167,8 @@ static mali_kbase_capability_def kbase_caps_table[MALI_KBASE_NUM_CAPS] = {
 	{ 1, 0 },               /* MEM_PROTECTED	*/
 	{ 1, 26 },              /* MEM_IMPORT_SYNC_ON_MAP_UNMAP */
 	{ 1, 26 },              /* MEM_KERNEL_SYNC	*/
-	{ 1, 28 }               /* MEM_SAME_VA		*/
+	{ 1, 28 },              /* MEM_SAME_VA		*/
+	{ 1, 0 }                /* JD_NO_RENDERPASS	*/
 #else
 	{ 11, 15 },             /* SYSTEM_MONITOR 	*/
 	{ 11, 25 },             /* JIT_PRESSURE_LIMIT	*/
@@ -176,7 +177,8 @@ static mali_kbase_capability_def kbase_caps_table[MALI_KBASE_NUM_CAPS] = {
 	{ 11,  2 },             /* MEM_PROTECTED	*/
 	{ 11, 43 },             /* MEM_IMPORT_SYNC_ON_MAP_UNMAP */
 	{ 11, 43 },             /* MEM_KERNEL_SYNC	*/
-	{ 11, 44 }              /* MEM_SAME_VA		*/
+	{ 11, 44 },             /* MEM_SAME_VA		*/
+	{ 11, 46 }              /* JD_NO_RENDERPASS	*/
 #endif
 };
 

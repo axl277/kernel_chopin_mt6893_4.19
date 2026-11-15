@@ -37,6 +37,7 @@ typedef enum mali_kbase_cap {
 	MALI_KBASE_CAP_MEM_IMPORT_SYNC_ON_MAP_UNMAP,
 	MALI_KBASE_CAP_MEM_KERNEL_SYNC,
 	MALI_KBASE_CAP_MEM_SAME_VA,
+	MALI_KBASE_CAP_JD_NO_RENDERPASS,
 	MALI_KBASE_NUM_CAPS
 } mali_kbase_cap;
 
@@ -80,6 +81,15 @@ static inline bool mali_kbase_supports_mem_kernel_sync(unsigned long api_version
 static inline bool mali_kbase_supports_mem_same_va(unsigned long api_version)
 {
 	return mali_kbase_supports_cap(api_version, MALI_KBASE_CAP_MEM_SAME_VA);
+}
+
+/*
+ * From UK 11.46 the renderpass_id field of base_jd_atom is part of the
+ * padding and the START/END_RENDERPASS core requirements are reserved.
+ */
+static inline bool mali_kbase_supports_jd_no_renderpass(unsigned long api_version)
+{
+	return mali_kbase_supports_cap(api_version, MALI_KBASE_CAP_JD_NO_RENDERPASS);
 }
 
 #endif	/* __KBASE_CAPS_H_ */

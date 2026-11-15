@@ -1310,6 +1310,28 @@ int kbase_jd_submit(struct kbase_context *kctx,
 				break;
 		}
 
+		/* From UK 11.46 renderpass_id is padding and incremental
+		 * rendering atoms are no longer part of the interface.
+		 */
+		if (mali_kbase_supports_jd_no_renderpass(kctx->api_version)) {
+			if (user_atom.renderpass_id) {
+				dev_err(kbdev->dev,
+					"Bad padding byte %zu: %d\n",
+					(size_t)0, user_atom.renderpass_id);
+				err = -EINVAL;
+				break;
+			}
+			if (user_atom.core_req &
+			    (BASE_JD_REQ_START_RENDERPASS |
+			     BASE_JD_REQ_END_RENDERPASS)) {
+				dev_err(kbdev->dev,
+					"Rejecting atom with reserved core_req 0x%x\n",
+					user_atom.core_req);
+				err = -EINVAL;
+				break;
+			}
+		}
+
 		/* In this case 'jc' is the CPU address of a struct
 		 * instead of a GPU address of a job chain.
 		 */
