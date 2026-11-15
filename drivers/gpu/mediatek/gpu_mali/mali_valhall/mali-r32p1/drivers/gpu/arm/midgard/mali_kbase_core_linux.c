@@ -162,13 +162,21 @@ static mali_kbase_capability_def kbase_caps_table[MALI_KBASE_NUM_CAPS] = {
 #if MALI_USE_CSF
 	{ 1, 0 },               /* SYSTEM_MONITOR 	*/
 	{ 1, 0 },               /* JIT_PRESSURE_LIMIT	*/
+	{ 1, 22 },              /* MEM_DONT_NEED	*/
 	{ 1, 0 },               /* MEM_GROW_ON_GPF	*/
-	{ 1, 0 }                /* MEM_PROTECTED	*/
+	{ 1, 0 },               /* MEM_PROTECTED	*/
+	{ 1, 26 },              /* MEM_IMPORT_SYNC_ON_MAP_UNMAP */
+	{ 1, 26 },              /* MEM_KERNEL_SYNC	*/
+	{ 1, 28 }               /* MEM_SAME_VA		*/
 #else
 	{ 11, 15 },             /* SYSTEM_MONITOR 	*/
 	{ 11, 25 },             /* JIT_PRESSURE_LIMIT	*/
+	{ 11, 40 },             /* MEM_DONT_NEED	*/
 	{ 11,  2 },             /* MEM_GROW_ON_GPF	*/
-	{ 11,  2 }              /* MEM_PROTECTED	*/
+	{ 11,  2 },             /* MEM_PROTECTED	*/
+	{ 11, 43 },             /* MEM_IMPORT_SYNC_ON_MAP_UNMAP */
+	{ 11, 43 },             /* MEM_KERNEL_SYNC	*/
+	{ 11, 44 }              /* MEM_SAME_VA		*/
 #endif
 };
 
