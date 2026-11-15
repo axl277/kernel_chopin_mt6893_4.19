@@ -991,6 +991,13 @@ int kbase_mem_flags_change(struct kbase_context *kctx, u64 gpu_addr, unsigned in
 	if (reg->gpu_alloc->type != KBASE_MEM_TYPE_IMPORTED_UMM)
 		goto out_unlock;
 
+	/* Don't change outer sharability if platform is not coherent */
+	if ((BASE_MEM_COHERENT_SYSTEM & flags) &&
+	    !kbase_device_is_cpu_coherent(kctx->kbdev)) {
+		ret = -EINVAL;
+		goto out_unlock;
+	}
+
 	/* shareability flags are ignored for GPU uncached memory */
 	if (!(reg->flags & KBASE_REG_GPU_CACHED)) {
 		ret = 0;
