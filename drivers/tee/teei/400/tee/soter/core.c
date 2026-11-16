@@ -209,6 +209,7 @@ soter_config_shm_memremap(void **memremaped_shm)
 	if (size == 0) {
 		IMSG_ERROR("Failed to get the reserved memory size.\n");
 		kfree(reserved_mem);
+		reserved_mem = NULL;
 		return NULL;
 	}
 
@@ -216,6 +217,7 @@ soter_config_shm_memremap(void **memremaped_shm)
 	if (paddr == 0) {
 		IMSG_ERROR("Failed to reserved shared memory\n");
 		kfree(reserved_mem);
+		reserved_mem = NULL;
 		return NULL;
 	}
 
@@ -230,6 +232,7 @@ soter_config_shm_memremap(void **memremaped_shm)
 		IMSG_ERROR("too small shared memory area\n");
 #ifndef TEEI_DTS_RESERVED_MEM
 	kfree(reserved_mem);
+		reserved_mem = NULL;
 #endif
 		return ERR_PTR(-EINVAL);
 	}
@@ -240,6 +243,7 @@ soter_config_shm_memremap(void **memremaped_shm)
 		IMSG_ERROR("shared memory ioremap failed\n");
 #ifndef TEEI_DTS_RESERVED_MEM
 		kfree(reserved_mem);
+		reserved_mem = NULL;
 #endif
 		return ERR_PTR(-EINVAL);
 	}
@@ -256,6 +260,7 @@ soter_config_shm_memremap(void **memremaped_shm)
 	if (IS_ERR(pool)) {
 #ifndef TEEI_DTS_RESERVED_MEM
 		kfree(reserved_mem);
+		reserved_mem = NULL;
 #endif
 		goto out;
 	}
