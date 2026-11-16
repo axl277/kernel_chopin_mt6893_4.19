@@ -2796,47 +2796,6 @@ nla_put_failure:
 	return -EINVAL;
 }
 
-#if (CFG_SUPPORT_APF == 1)
-/*
- * APF needs firmware with packet offload (CMD_ID_PKT_OFLD). The capability
- * reported to Android is a compile-time constant, so gate it at runtime on
- * the RAM code release manifest, which ends in a 14-digit build stamp
- * (YYYYMMDDhhmmss). Firmware built before APF_MIN_FW_DATE, or with no
- * readable stamp, is treated as not supporting APF.
- */
-#define APF_MIN_FW_DATE		20250314UL
-
-static u_int8_t glApfFwSupported(struct ADAPTER *prAdapter)
-{
-	const uint8_t *pucMan = prAdapter->rVerInfo.aucReleaseManifest;
-	uint32_t u4Len, u4End, i;
-	unsigned long ulDate = 0;
-
-	u4Len = kalStrnLen((const char *)pucMan,
-		sizeof(prAdapter->rVerInfo.aucReleaseManifest));
-	u4End = u4Len;
-	while (u4End > 0 && (pucMan[u4End - 1] < '0' ||
-			     pucMan[u4End - 1] > '9'))
-		u4End--;
-	if (u4End < 14)
-		goto unsupported;
-	for (i = u4End - 14; i < u4End; i++)
-		if (pucMan[i] < '0' || pucMan[i] > '9')
-			goto unsupported;
-	if (u4End > 14 && pucMan[u4End - 15] >= '0' &&
-	    pucMan[u4End - 15] <= '9')
-		goto unsupported;
-	for (i = u4End - 14; i < u4End - 6; i++)
-		ulDate = ulDate * 10 + (pucMan[i] - '0');
-	if (ulDate >= APF_MIN_FW_DATE)
-		return TRUE;
-
-unsupported:
-	DBGLOG(REQ, INFO, "APF off, fw not supported: %s\n", pucMan);
-	return FALSE;
-}
-#endif /* CFG_SUPPORT_APF */
-
 int mtk_cfg80211_vendor_get_apf_capabilities(struct wiphy *wiphy,
 	struct wireless_dev *wdev, const void *data, int data_len)
 {
@@ -2875,8 +2834,7 @@ int mtk_cfg80211_vendor_get_apf_capabilities(struct wiphy *wiphy,
 		goto nla_put_failure;
 	}
 
-	if (prGlueInfo->prAdapter->rWifiVar.ucApfEnable == 0 ||
-	    !glApfFwSupported(prGlueInfo->prAdapter))
+	if (prGlueInfo->prAdapter->rWifiVar.ucApfEnable == 0)
 		kalMemZero(&aucCapablilities[0], sizeof(aucCapablilities));
 #endif
 
@@ -2888,7 +2846,7 @@ int mtk_cfg80211_vendor_get_apf_capabilities(struct wiphy *wiphy,
 		goto nla_put_failure;
 
 	DBGLOG(REQ, INFO, "apf capability - ver:%d, max program len: %d\n",
-		aucCapablilities[0], aucCapablilities[1]);
+		APF_VERSION, APF_MAX_PROGRAM_LEN);
 
 	return cfg80211_vendor_cmd_reply(skb);
 
@@ -2930,11 +2888,6 @@ int mtk_cfg80211_vendor_set_packet_filter(struct wiphy *wiphy,
 		DBGLOG(REQ, WARN, "driver is not ready\n");
 		return -EFAULT;
 	}
-
-	if (!prGlueInfo->prAdapter ||
-	    prGlueInfo->prAdapter->rWifiVar.ucApfEnable == 0 ||
-	    !glApfFwSupported(prGlueInfo->prAdapter))
-		return -EOPNOTSUPP;
 
 	attr = (struct nlattr *)data;
 
@@ -3021,11 +2974,6 @@ int mtk_cfg80211_vendor_read_packet_filter(struct wiphy *wiphy,
 		DBGLOG(REQ, WARN, "driver is not ready\n");
 		return -EFAULT;
 	}
-
-	if (!prGlueInfo->prAdapter ||
-	    prGlueInfo->prAdapter->rWifiVar.ucApfEnable == 0 ||
-	    !glApfFwSupported(prGlueInfo->prAdapter))
-		return -EOPNOTSUPP;
 
 	kalMemZero(&rInfo, sizeof(struct PARAM_OFLD_INFO));
 
