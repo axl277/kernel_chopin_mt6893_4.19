@@ -2594,10 +2594,80 @@ static int clk_mt6893_pll_registration(enum subsys_id id,
 	return r;
 }
 
+/*
+ * The chopin LK (mt_clk_post_init()) always appends clk_ignore_unused, so
+ * clk_disable_unused() never runs and PLLs LK left running stay on with no
+ * consumer. MSDCPLL blocks the SPM bus26m resource (26 MHz never turns off
+ * in suspend; this board is UFS-only and binds no MSDC host), and APLL1 and
+ * APUPLL only burn idle current. Power them off once at init, the same way
+ * stock mtk_apmixedsys_init() does and with the mtk_pll_unprepare()
+ * sequence. Consumers (audio, APU) prepare them again on demand.
+ */
+static void clk_mt6893_pll_off_unused(void __iomem *base)
+{
+	static const int ids[] = {
+		CLK_APMIXED_MSDCPLL,
+		CLK_APMIXED_APLL1,
+		CLK_APMIXED_APUPLL,
+	};
+	const struct mtk_pll_data *pll;
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(ids); i++) {
+		for (pll = apmixed_plls;
+		     pll < apmixed_plls + ARRAY_SIZE(apmixed_plls); pll++)
+			if (pll->id == ids[i])
+				break;
+		if (pll == apmixed_plls + ARRAY_SIZE(apmixed_plls))
+			continue;
+
+		if (pll->tuner_en_reg)
+			writel(readl(base + pll->tuner_en_reg) &
+				~BIT(pll->tuner_en_bit),
+				base + pll->tuner_en_reg);
+
+		writel(readl(base + pll->en_reg) & ~BIT(pll->pll_en_bit),
+			base + pll->en_reg);
+		writel(readl(base + pll->pwr_reg) | BIT(1), /* ISO_EN */
+			base + pll->pwr_reg);
+		writel(readl(base + pll->pwr_reg) & ~BIT(0), /* PWR_ON */
+			base + pll->pwr_reg);
+	}
+}
+
 static int clk_mt6893_apmixed_probe(struct platform_device *pdev)
 {
-	return clk_mt6893_pll_registration(APMIXEDSYS, apmixed_plls,
+	int r;
+
+	r = clk_mt6893_pll_registration(APMIXEDSYS, apmixed_plls,
 			pdev, ARRAY_SIZE(apmixed_plls));
+	if (!r && plls_base[APMIXEDSYS])
+		clk_mt6893_pll_off_unused(plls_base[APMIXEDSYS]);
+
+	return r;
+}
+
+/*
+ * Infra gates LK leaves open with no consumer: uart2/uart3 (no dts node),
+ * pwm_hclk and pwm1-4/pwm (only the IR blaster, which enables its own
+ * clocks), i2c0 (I2C buses use the imp_iic_wrap clocks) and cpum. With
+ * clk_ignore_unused forced by LK they hold SPM INFRA_0/INFRA_1 and block
+ * the bus26m/syspll/dram resources in suspend. Stock mtk_infracfg_ao_init()
+ * writes 0x032F8000 to CG0 SET and 0x800 to CG1 SET; i2c0 (BIT(11)) is
+ * added here, it was tested live on chopin.
+ */
+#define IFRAO_CG0_UNUSED	(0x032F8000 | BIT(11))
+#define IFRAO_CG1_UNUSED	BIT(11)
+
+static void clk_mt6893_ifrao_gate_unused(struct device_node *node)
+{
+	struct regmap *regmap = syscon_node_to_regmap(node);
+
+	if (IS_ERR(regmap))
+		return;
+
+	regmap_write(regmap, ifrao0_cg_regs.set_ofs, IFRAO_CG0_UNUSED);
+	regmap_write(regmap, ifrao1_cg_regs.set_ofs, IFRAO_CG1_UNUSED);
 }
 
 static int clk_mt6893_ifrao_probe(struct platform_device *pdev)
@@ -2626,6 +2696,8 @@ static int clk_mt6893_ifrao_probe(struct platform_device *pdev)
 	if (r)
 		pr_debug("%s(): could not register clock provider: %d\n",
 			__func__, r);
+
+	clk_mt6893_ifrao_gate_unused(node);
 
 #if MT_CCF_BRINGUP
 	pr_notice("%s init end\n", __func__);
