@@ -169,6 +169,19 @@ static void nvt_irq_enable(bool enable)
 	NVT_LOG("enable=%d, desc->depth=%d\n", enable, desc->depth);
 }
 
+/* Used by the boot firmware worker: mask/unmask the touch IRQ around the
+ * first firmware download. Unmask only while the panel is awake, so a
+ * suspend that raced the worker keeps the IRQ masked. */
+void nvt_boot_fw_irq(bool enable)
+{
+	if (!enable) {
+		nvt_irq_enable(false);
+		return;
+	}
+	if (bTouchIsAwake)
+		nvt_irq_enable(true);
+}
+
 /*******************************************************
 Description:
 	Novatek touchscreen spi read/write core function.
@@ -2907,13 +2920,21 @@ static int32_t nvt_ts_resume(struct device *dev)
 	if (bTouchIsAwake) {
 		NVT_LOG("Touch is already resume\n");
 #if NVT_TOUCH_WDT_RECOVERY
+		/* Panels without lockdown data (e.g. non-original LCDs) reach the
+		 * first unblank before the boot worker picked a firmware name. */
+		if (!ts->fw_name)
+			nvt_match_fw();
+		nvt_irq_enable(false);	/* must be before taking the lock */
 		mutex_lock(&ts->lock);
 		if (nvt_get_dbgfw_status()) {
 			ret = nvt_update_firmware(DEFAULT_DEBUG_FW_NAME);
 		} else {
 			ret = nvt_update_firmware(ts->fw_name);
 		}
+		if (!ret)
+			nvt_check_fw_reset_state(RESET_STATE_REK);
 		mutex_unlock(&ts->lock);
+		nvt_irq_enable(true);
 #endif /* #if NVT_TOUCH_WDT_RECOVERY */
 		goto Exit;
 	}
