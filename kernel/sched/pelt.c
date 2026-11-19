@@ -338,6 +338,34 @@ int update_rt_rq_load_avg(u64 now, struct rq *rq, int running)
 }
 
 /*
+ * rt task:
+ *
+ *   RT tasks have no per-task PELT signal upstream. Track one in p->se.avg
+ *   so that RT placement can tell a light RT task from a heavy one.
+ *
+ *   util_sum = running time of the task while it is RT
+ *   last_update_time == 0 means the task just migrated; resync on next update
+ */
+
+int update_rt_task_load_avg(u64 now, struct rq *rq, struct task_struct *p,
+			    int running)
+{
+	struct sched_entity *se = &p->se;
+
+	if (!se->avg.last_update_time) {
+		se->avg.last_update_time = now;
+		return 0;
+	}
+
+	if (___update_load_sum(now, &se->avg, running, running, running)) {
+		___update_load_avg(&se->avg, se_weight(se), se_runnable(se));
+		return 1;
+	}
+
+	return 0;
+}
+
+/*
  * dl_rq:
  *
  *   util_sum = \Sum se->avg.util_sum but se->avg.util_sum is not tracked

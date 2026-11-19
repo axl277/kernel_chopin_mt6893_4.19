@@ -5,6 +5,8 @@ int __update_load_avg_blocked_se(u64 now, struct sched_entity *se);
 int __update_load_avg_se(u64 now, struct cfs_rq *cfs_rq, struct sched_entity *se);
 int __update_load_avg_cfs_rq(u64 now, struct cfs_rq *cfs_rq);
 int update_rt_rq_load_avg(u64 now, struct rq *rq, int running);
+int update_rt_task_load_avg(u64 now, struct rq *rq, struct task_struct *p,
+			    int running);
 int update_dl_rq_load_avg(u64 now, struct rq *rq, int running);
 
 #ifdef CONFIG_HAVE_SCHED_AVG_IRQ
@@ -177,6 +179,13 @@ update_cfs_rq_load_avg(u64 now, struct cfs_rq *cfs_rq)
 
 static inline int
 update_rt_rq_load_avg(u64 now, struct rq *rq, int running)
+{
+	return 0;
+}
+
+static inline int
+update_rt_task_load_avg(u64 now, struct rq *rq, struct task_struct *p,
+			int running)
 {
 	return 0;
 }

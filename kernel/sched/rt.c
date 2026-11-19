@@ -1670,6 +1670,9 @@ pick_next_task_rt(struct rq *rq, struct task_struct *prev, struct rq_flags *rf)
 	if (rq->curr->sched_class != &rt_sched_class)
 		update_rt_rq_load_avg(rq_clock_pelt(rq), rq, 0);
 
+	/* Account the time p spent sleeping or waiting since it last ran */
+	update_rt_task_load_avg(rq_clock_pelt(rq), rq, p, 0);
+
 	return p;
 }
 
@@ -1678,6 +1681,7 @@ static void put_prev_task_rt(struct rq *rq, struct task_struct *p)
 	update_curr_rt(rq);
 
 	update_rt_rq_load_avg(rq_clock_pelt(rq), rq, 1);
+	update_rt_task_load_avg(rq_clock_pelt(rq), rq, p, 1);
 
 	/*
 	 * The previous task needs to be made eligible for pushing
@@ -2359,6 +2363,21 @@ static void switched_from_rt(struct rq *rq, struct task_struct *p)
 	rt_queue_pull_task(rq);
 }
 
+/*
+ * Decay p's util up to the last update of the old rq, then mark it for a
+ * resync against the new rq's PELT clock, the same way CFS does on migration.
+ */
+static void migrate_task_rq_rt(struct task_struct *p, int new_cpu)
+{
+	struct sched_entity *se = &p->se;
+
+	if (se->avg.last_update_time)
+		__update_load_avg_blocked_se(
+			READ_ONCE(task_rq(p)->avg_rt.last_update_time), se);
+
+	se->avg.last_update_time = 0;
+}
+
 void __init init_sched_rt_class(void)
 {
 	unsigned int i;
@@ -2475,6 +2494,7 @@ static void task_tick_rt(struct rq *rq, struct task_struct *p, int queued)
 
 	update_curr_rt(rq);
 	update_rt_rq_load_avg(rq_clock_pelt(rq), rq, 1);
+	update_rt_task_load_avg(rq_clock_pelt(rq), rq, p, 1);
 
 	watchdog(rq, p);
 
@@ -2509,6 +2529,8 @@ static void set_curr_task_rt(struct rq *rq)
 
 	p->se.exec_start = rq_clock_task(rq);
 
+	update_rt_task_load_avg(rq_clock_pelt(rq), rq, p, 0);
+
 	/* The running task is never eligible for pushing */
 	dequeue_pushable_task(rq, p);
 }
@@ -2537,6 +2559,7 @@ const struct sched_class rt_sched_class = {
 
 #ifdef CONFIG_SMP
 	.select_task_rq		= select_task_rq_rt,
+	.migrate_task_rq	= migrate_task_rq_rt,
 
 	.set_cpus_allowed       = set_cpus_allowed_common,
 	.rq_online              = rq_online_rt,
