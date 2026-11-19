@@ -441,44 +441,54 @@ static inline int on_rt_rq(struct sched_rt_entity *rt_se)
 	return rt_se->on_rq;
 }
 
-#ifdef CONFIG_UCLAMP_TASK
 /*
- * Verify the fitness of task @p to run on @cpu taking into account the uclamp
- * settings.
+ * Verify the fitness of task @p to run on @cpu taking into account the task's
+ * own utilization and its uclamp settings.
  *
- * This check is only important for heterogeneous systems where uclamp_min value
- * is higher than the capacity of a @cpu. For non-heterogeneous system this
- * function will always return true.
+ * This check is only important for heterogeneous systems. For
+ * non-heterogeneous systems this function will always return true.
  *
- * The function will return true if the capacity of the @cpu is >= the
- * uclamp_min and false otherwise.
+ * The biggest CPUs always fit, since there is nowhere better to go. On the
+ * other CPUs:
+ *  - uclamp_min (clamped to uclamp_max) is a hard request: the capacity of
+ *    @cpu must be >= it, exactly as before;
+ *  - the task's tracked utilization, capped by uclamp_max, must fit within
+ *    the capacity of @cpu with capacity_margin headroom, like CFS.
  *
- * Note that uclamp_min will be clamped to uclamp_max if uclamp_min
- * > uclamp_max.
+ * So light RT work can stay on small CPUs while heavy RT work moves up.
  */
+static inline unsigned long rt_task_util(struct task_struct *p)
+{
+	return READ_ONCE(p->se.avg.util_avg);
+}
+
 static inline bool rt_task_fits_capacity(struct task_struct *p, int cpu)
 {
-	unsigned int min_cap;
-	unsigned int max_cap;
-	unsigned int cpu_cap;
+	unsigned long util = rt_task_util(p);
+	unsigned long cpu_cap;
 
 	/* Only heterogeneous systems can benefit from this check */
 	if (!static_branch_unlikely(&sched_asym_cpucapacity))
 		return true;
 
-	min_cap = uclamp_eff_value(p, UCLAMP_MIN);
-	max_cap = uclamp_eff_value(p, UCLAMP_MAX);
-
 	cpu_cap = capacity_orig_of(cpu);
+	if (cpu_cap >= SCHED_CAPACITY_SCALE)
+		return true;
 
-	return cpu_cap >= min(min_cap, max_cap);
-}
-#else
-static inline bool rt_task_fits_capacity(struct task_struct *p, int cpu)
-{
-	return true;
-}
+#ifdef CONFIG_UCLAMP_TASK
+	{
+		unsigned int min_cap = uclamp_eff_value(p, UCLAMP_MIN);
+		unsigned int max_cap = uclamp_eff_value(p, UCLAMP_MAX);
+
+		if (cpu_cap < min(min_cap, max_cap))
+			return false;
+
+		util = min_t(unsigned long, util, max_cap);
+	}
 #endif
+
+	return cpu_cap * SCHED_CAPACITY_SCALE > util * capacity_margin;
+}
 
 #ifdef CONFIG_RT_GROUP_SCHED
 
