@@ -1781,6 +1781,7 @@ static int find_lowest_rq(struct task_struct *task)
 #if defined(CONFIG_ENERGY_MODEL) && defined(CONFIG_CPU_FREQ_GOV_SCHEDUTIL)
 		cpu_is_slowest(cpu) &&
 #endif
+		rt_task_fits_capacity(task, cpu) &&
 		idle_cpu(cpu))
 		return cpu;
 
@@ -1789,7 +1790,21 @@ static int find_lowest_rq(struct task_struct *task)
 			tmp_domain[domain_cnt] = domain;
 			domain_cnt++;
 		}
+		/* Smallest idle CPU that fits the task */
 		for (i = 0; i < domain_cnt; i++) {
+			for_each_cpu(iter_cpu, &tmp_domain[i]->possible_cpus) {
+				if (cpumask_test_cpu(iter_cpu, lowest_mask) &&
+					rt_task_fits_capacity(task, iter_cpu) &&
+					idle_cpu(iter_cpu))
+					return iter_cpu;
+			}
+		}
+		/*
+		 * Nothing fits: lowest_mask is cpupri's capacity-blind
+		 * fallback. Take the biggest idle CPU, which is the closest
+		 * to fitting, instead of the smallest.
+		 */
+		for (i = domain_cnt - 1; i >= 0; i--) {
 			for_each_cpu(iter_cpu, &tmp_domain[i]->possible_cpus) {
 				if (cpumask_test_cpu(iter_cpu, lowest_mask) &&
 					idle_cpu(iter_cpu))
