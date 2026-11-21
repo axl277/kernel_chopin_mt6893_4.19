@@ -1571,7 +1571,7 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 			if (finger_cnt == 0 && test_bit(i, ts->slot_map)) {
 				input_report_key(ts->input_dev, BTN_TOUCH, 0);
 				input_report_key(ts->input_dev, BTN_TOOL_FINGER, 0);
-				NVT_ERR("finger leave\n");
+				pr_debug("[%s] finger leave\n", NVT_SPI_NAME);
 			}
 			clear_bit(i, ts->slot_map);
 		}
