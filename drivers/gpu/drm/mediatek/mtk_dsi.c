@@ -4227,6 +4227,18 @@ unsigned int mtk_dsi_fps_change_index(struct mtk_dsi *dsi,
 			adjust_mode->clock != old_mode->clock) {
 			fps_chg_index |= DYNFPS_DSI_MIPI_CLK;
 		}
+#ifdef CONFIG_MTK_DSI_DYNFPS_VFP_FIX
+		/*
+		 * The old mode index can be stale (e.g. after doze exit it
+		 * reads 0 while the hardware still runs the 30Hz LP VFP), so
+		 * a vtotal compare misses the change. Compare against the VFP
+		 * actually programmed instead.
+		 */
+		if (!mtk_dsi_is_cmd_mode(&dsi->ddp_comp) &&
+			dsi->vm.vfront_porch !=
+			adjust_mode->vsync_start - adjust_mode->vdisplay)
+			fps_chg_index |= DYNFPS_DSI_VFP;
+#endif
 	} else if (cur_panel_params && adjust_panel_params) {
 		if (cur_panel_params->dyn.vfp !=
 			adjust_panel_params->dyn.vfp) {
