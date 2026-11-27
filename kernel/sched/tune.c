@@ -386,7 +386,7 @@ int schedtune_can_attach(struct cgroup_taskset *tset)
 		 */
 		rq = task_rq_lock(task, &rq_flags);
 
-		if (!task->on_rq) {
+		if (!task_on_rq_queued(task)) {
 			task_rq_unlock(rq, task, &rq_flags);
 			continue;
 		}
