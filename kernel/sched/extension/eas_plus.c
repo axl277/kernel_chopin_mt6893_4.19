@@ -566,6 +566,7 @@ slowest_domain_idle_prefer_pull(int this_cpu, struct task_struct **p,
 	}
 
 	if (backup_task) {
+		*p = backup_task;
 		*target = cpu_rq(backup_cpu);
 		return;
 	}
@@ -722,6 +723,8 @@ fastest_domain_idle_prefer_pull(int this_cpu, struct task_struct **p,
 				cfs_rq = group_cfs_rq(se);
 				while (cfs_rq) {
 					se = cfs_rq->curr;
+					if (!se)
+						break;
 					if (!entity_is_task(se))
 						cfs_rq = group_cfs_rq(se);
 					else
