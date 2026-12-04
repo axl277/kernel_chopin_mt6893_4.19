@@ -279,11 +279,11 @@ void mtk_drm_gem_free_object(struct drm_gem_object *obj)
 			       __func__, __LINE__);
 
 #if defined(CONFIG_MTK_IOMMU_V2)
-	/* No ion handle in dumb buffer */
+	/* No ion handle in dumb buffers or non-ION PRIME imports */
 	if (mtk_gem->handle && priv->client)
 		mtk_drm_gem_ion_free_handle(priv->client, mtk_gem->handle,
 				__func__, __LINE__);
-	else if (!mtk_gem->is_dumb)
+	else if (!mtk_gem->is_dumb && !mtk_gem->sg)
 		DDPPR_ERR("invaild ion handle or client\n");
 #endif
 
@@ -411,6 +411,14 @@ struct ion_handle *mtk_gem_ion_import_dma_buf(struct ion_client *client,
 		   line);
 	DRM_MMP_EVENT_START(ion_import_dma, (unsigned long)client, line);
 	handle = ion_import_dma_buf(client, dmabuf);
+	if (IS_ERR(handle)) {
+		DRM_MMP_EVENT_END(ion_import_dma, (unsigned long)handle,
+				(unsigned long)dmabuf);
+		DDPDBG("%s:%d handle:0x%p (error) -\n",
+			   __func__, __LINE__,
+			   handle);
+		return handle;
+	}
 
 	DRM_MMP_EVENT_END(ion_import_dma, (unsigned long)handle->buffer,
 			(unsigned long)dmabuf);
@@ -567,9 +575,14 @@ mtk_gem_prime_import(struct drm_device *dev, struct dma_buf *dma_buf)
 	handle = mtk_gem_ion_import_dma_buf(client, dma_buf,
 			__func__, __LINE__);
 	if (IS_ERR(handle)) {
-		DDPPR_ERR("ion import failed, client:0x%p, dmabuf:0x%p\n",
-				client, dma_buf);
-		return ERR_PTR(-EINVAL);
+		if (PTR_ERR(handle) != -EINVAL) {
+			DDPPR_ERR("ion import failed, client:0x%p, dmabuf:0x%p\n",
+					client, dma_buf);
+			return ERR_PTR(-EINVAL);
+		}
+		DDPDBG("non-ion dmabuf:0x%p, importing without ion handle\n",
+		       dma_buf);
+		handle = NULL;
 	}
 
 #endif
