@@ -388,6 +388,13 @@ void mi_disp_esd_chk_init(struct drm_crtc *crtc)
 #if defined(CONFIG_DRM_PANEL_K16_38_0C_0A_DSC_VDO) || defined(CONFIG_DRM_PANEL_K16_38_0E_0B_DSC_VDO)
 	if (!mi_need_esd_check(mtk_crtc->panel_ext))
 		return;
+#else
+	if (!mtk_crtc->panel_ext || !mtk_crtc->panel_ext->params ||
+	    !mtk_crtc->panel_ext->params->err_flag_irq_gpio) {
+		DDPINFO("%s: err_flag_irq_gpio not defined, skipping\n",
+			__func__);
+		return;
+	}
 #endif
 
 	mi_esd_ctx = kzalloc(sizeof(*mi_esd_ctx), GFP_KERNEL);
