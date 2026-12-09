@@ -7106,24 +7106,30 @@ static void mtk_crtc_init_gce_obj(struct drm_device *drm_dev,
 			mtk_crtc->gce_obj.client[i] = NULL;
 			continue;
 		}
+		/* crtc1 & crtc2 share same secure gce thread */
+		if (i == CLIENT_SEC_CFG &&
+		    drm_crtc_index(&mtk_crtc->base) != 0 &&
+		    priv->ext_sec_client != NULL) {
+			mtk_crtc->gce_obj.client[i] = priv->ext_sec_client;
+			continue;
+		}
 		mtk_crtc->gce_obj.client[i] =
 			cmdq_mbox_create(dev, index);
-		if (i != CLIENT_SEC_CFG)
-			continue;
-
-		if (drm_crtc_index(&mtk_crtc->base) == 0)
-			continue;
-
-		/* crtc1 & crtc2 share same secure gce thread */
-		if (priv->ext_sec_client == NULL)
+		if (i == CLIENT_SEC_CFG &&
+		    drm_crtc_index(&mtk_crtc->base) != 0 &&
+		    priv->ext_sec_client == NULL)
 			priv->ext_sec_client = mtk_crtc->gce_obj.client[i];
-		else
-			mtk_crtc->gce_obj.client[i] = priv->ext_sec_client;
 	}
 
 	/* Load CRTC GCE event */
 	for (i = 0; i < EVENT_TYPE_MAX; i++) {
 		mtk_crtc_get_event_name(mtk_crtc, buf, sizeof(buf), i);
+		index = of_property_match_string(dev->of_node,
+						 "gce-event-names", buf);
+		if (index < 0) {
+			mtk_crtc->gce_obj.event[i] = index;
+			continue;
+		}
 		mtk_crtc->gce_obj.event[i] = cmdq_dev_get_event(dev, buf);
 	}
 
