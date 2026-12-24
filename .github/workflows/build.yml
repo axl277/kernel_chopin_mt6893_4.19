@@ -1,74 +1,69 @@
-name: Build Kernel 4.19 Chopin
+name: Build Kernel Chopin
 
 on:
   workflow_dispatch:
     inputs:
-      clean_build:
-        description: Clean build (-c)
-        required: false
-        default: false
+      clean:
+        description: "Clean build (-c)"
         type: boolean
+        default: false
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      TC_DIR: /home/runner/toolchain/clang-r596125
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_MAXSIZE: 2G
+
     steps:
-      - name: Checkout kernel source
+      - name: Checkout source
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          submodules: recursive
 
-      - name: Install build dependencies
+      - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libelf-dev libssl-dev python3 zip zstd
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev \
+            ccache zip cpio python3 \
+            binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi
 
-      - name: Setup ccache
+      - name: Cache toolchain
+        id: tc
         uses: actions/cache@v4
         with:
-          path: ~/.ccache
-          key: ccache-chopin-4.19-${{ github.sha }}
-          restore-keys: |
-            ccache-chopin-4.19-
+          path: ${{ env.TC_DIR }}
+          key: clang-r596125
 
-      - name: Cache AOSP Clang
-        id: cache-clang
+      - name: Download toolchain
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$TC_DIR"
+          curl -fL --retry 3 -o /tmp/clang.tar.gz \
+            https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/af3fae2c8e67673c43217d0cf75dbf3f268de272/clang-r596125.tar.gz
+          tar -xzf /tmp/clang.tar.gz -C "$TC_DIR"
+          rm /tmp/clang.tar.gz
+          "$TC_DIR/bin/clang" --version
+
+      - name: Cache ccache
         uses: actions/cache@v4
         with:
-          path: toolchain
-          key: aosp-clang-chopin-4.19-v1
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-chopin-${{ github.run_id }}
+          restore-keys: ccache-chopin-
 
-      - name: Download AOSP Clang
-        if: steps.cache-clang.outputs.cache-hit != 'true'
-        run: |
-          git clone --depth=1 --filter=blob:none --no-checkout https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 tc_repo
-          cd tc_repo
-          if git ls-tree --name-only HEAD | grep -qx "clang-r596125"; then
-            CLANG_VER="clang-r596125"
-          else
-            CLANG_VER=$(git ls-tree --name-only HEAD | grep -E '^clang-r[0-9]+' | sort -V | tail -n 1)
-          fi
-          echo "Mengunduh toolchain: $CLANG_VER"
-          git sparse-checkout init --cone
-          git sparse-checkout set "$CLANG_VER"
-          git checkout
-          cd ..
-          mkdir -p toolchain
-          mv "tc_repo/$CLANG_VER" "toolchain/$CLANG_VER"
-          rm -rf tc_repo
+      - name: Build
+        run: bash build.sh ${{ inputs.clean && '-c' || '' }}
 
-      - name: Compile kernel
-        run: |
-          ccache -M 4G
-          if [ "${{ inputs.clean_build }}" = "true" ]; then
-            bash build.sh -c
-          else
-            bash build.sh
-          fi
+      - name: Show ccache stats
+        if: always()
+        run: ccache -s
 
-      - name: Upload AnyKernel3 zip
+      - name: Upload zip
         uses: actions/upload-artifact@v4
         with:
-          name: Kernel-Chopin-4.19
+          name: kernel-chopin-${{ github.run_number }}
           path: "*-Chopin-*.zip"
           if-no-files-found: error
