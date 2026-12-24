@@ -1,4 +1,4 @@
-name: Build Kernel
+name: Build Kernel 4.19 Chopin
 
 on:
   workflow_dispatch:
@@ -31,16 +31,33 @@ jobs:
           restore-keys: |
             ccache-chopin-4.19-
 
+      - name: Cache AOSP Clang
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: toolchain
+          key: aosp-clang-chopin-4.19-v1
+
       - name: Download AOSP Clang
+        if: steps.cache-clang.outputs.cache-hit != 'true'
         run: |
-          mkdir -p toolchain/clang-r596125
-          curl -fL "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r596125.tar.gz" -o clang.tar.gz
-          tar -xzf clang.tar.gz -C toolchain/clang-r596125
-          rm -f clang.tar.gz
+          git clone --depth=1 --filter=blob:none --no-checkout https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 tc_repo
+          cd tc_repo
+          if git ls-tree --name-only HEAD | grep -qx "clang-r596125"; then
+            CLANG_VER="clang-r596125"
+          else
+            CLANG_VER=$(git ls-tree --name-only HEAD | grep -E '^clang-r[0-9]+' | sort -V | tail -n 1)
+          fi
+          echo "Mengunduh toolchain: $CLANG_VER"
+          git sparse-checkout init --cone
+          git sparse-checkout set "$CLANG_VER"
+          git checkout
+          cd ..
+          mkdir -p toolchain
+          mv "tc_repo/$CLANG_VER" "toolchain/$CLANG_VER"
+          rm -rf tc_repo
 
       - name: Compile kernel
-        env:
-          TC_DIR: ${{ github.workspace }}/toolchain/clang-r596125
         run: |
           ccache -M 4G
           if [ "${{ inputs.clean_build }}" = "true" ]; then
