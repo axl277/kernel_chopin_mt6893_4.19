@@ -114,7 +114,7 @@ DTB_NAME=$(grep 'CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES=' "arch/arm64/confi
 DTB_NAME="${DTB_NAME:-mediatek/mt6893}"
 DTB_OUT="out/arch/arm64/boot/dts/${DTB_NAME}.dtb"
 
-if make -j$(nproc --all) O=out ARCH=arm64 CC="ccache clang" LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- KCFLAGS="-Wno-strict-prototypes -Wno-implicit-int" Image.gz dtbs > /dev/null; then
+if make -j$(nproc --all) O=out ARCH=arm64 CC="ccache clang" LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- KCFLAGS="-Wno-strict-prototypes -Wno-implicit-int" Image.gz dtbs; then
   if [ ! -f "$DTB_OUT" ]; then
     echo -e "\nExpected DTB $DTB_OUT not produced!"
     exit 1
