@@ -8,8 +8,11 @@ DATE=$(TZ=Asia/Jakarta date '+%Y%m%d-%H%M')
 DEVICE="chopin"
 DEFCONFIG="chopin_defconfig"
 KERNEL_NAME=$(grep "CONFIG_LOCALVERSION=" "arch/arm64/configs/${DEFCONFIG}" 2>/dev/null | cut -d'"' -f2 | sed 's/^-//')
-KERNEL_NAME="${KERNEL_NAME:-Project-Hail_Mary}"
+KERNEL_NAME="${KERNEL_NAME:-CloverseKernel}"
 ZIPNAME="${KERNEL_NAME}-Chopin-${DATE}.zip"
+
+# BakaSU (pinned commit)
+KSU_REF="d5e9e025"
 
 echo -e "Building for: chopin\n"
 
@@ -78,6 +81,16 @@ done
 
 [ "$CLEAN_BUILD" = true ] && rm -rf out
 
+# BakaSU setup
+if [ ! -f drivers/kernelsu/Kconfig ]; then
+  echo -e "Setting up BakaSU ($KSU_REF)...\n"
+  curl -LSsf https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh | bash -s "$KSU_REF"
+fi
+if [ ! -f drivers/kernelsu/Kconfig ]; then
+  echo "BakaSU setup failed!"
+  exit 1
+fi
+
 # Compilation process
 mkdir -p out
 # Clear only this script's own output; avoid a broad *zip glob that would
@@ -87,6 +100,12 @@ rm -f "${KERNEL_NAME}-Chopin-"*.zip
 
 if ! make O=out ARCH=arm64 CC="ccache clang" LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- KCFLAGS="-Wno-strict-prototypes -Wno-implicit-int" $DEFCONFIG > /dev/null; then
   echo -e "\nDefconfig failed!"
+  exit 1
+fi
+
+# Make sure KSU survived Kconfig resolution
+if ! grep -q '^CONFIG_KSU=y' out/.config; then
+  echo "CONFIG_KSU is not enabled, check $DEFCONFIG"
   exit 1
 fi
 
@@ -106,6 +125,8 @@ if make -j$(nproc --all) O=out ARCH=arm64 CC="ccache clang" LLVM=1 LLVM_IAS=1 CR
   # Ship the base DTB so it replaces the stock boot-image dtb section on flash.
   # AnyKernel3 (magiskboot backend) repacks any file named "dtb" into the boot image.
   cp "$DTB_OUT" AnyKernel3/dtb
+  # Installer title
+  sed -i "s/^kernel.string=.*/kernel.string=${KERNEL_NAME}/" AnyKernel3/anykernel.sh
   (cd AnyKernel3 && zip -r9 "../$ZIPNAME" * -x '*.git*' README.md *placeholder)
   rm -rf AnyKernel3
   echo -e "\nCompleted in $((SECONDS / 60)) minute(s) and $((SECONDS % 60)) second(s)!"
